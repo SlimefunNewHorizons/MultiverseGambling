@@ -197,6 +197,17 @@ public final class ArenaStage {
     }
 
     /**
+     * Removes the props left on the pavilion that nobody owns any more, so a show or a board
+     * built here never stands on top of an older copy of itself.
+     *
+     * @return how many were removed
+     */
+    public int sweep() {
+        return Props.sweep(world.getNearbyEntities(new org.bukkit.util.BoundingBox(
+                arena.minX(), floorY - 2, arena.minZ(), arena.maxX() + 1, floorY + 48, arena.maxZ() + 1)));
+    }
+
+    /**
      * Players gathered round the arena, the audience of a show.
      */
     public List<Player> nearbyPlayers() {

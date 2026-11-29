@@ -16,7 +16,9 @@ limpio y no hay que pegar nada a mano.
 Por defecto un **mundo plano de 500 × 500 bloques** llamado `mvgam_casino`, con borde
 centrado en el spawn y siempre a mediodía. Nunca aparece ninguna criatura y solo los
 administradores (`mvgam_admin`) pueden romper o colocar bloques; el fuego, las explosiones y
-las hojas que se caen no pueden cambiarlo:
+las hojas que se caen no pueden cambiarlo. Además es una **zona segura**: los jugadores no
+reciben daño ni pasan hambre. Los únicos golpes que llegan son los de una ronda de bomba caliente
+en su escenario, y tampoco hacen daño:
 
 | Pieza | Detalles |
 |---|---|
@@ -136,10 +138,38 @@ puertas siguen siendo bloques normales.
 
 | Juego | Tablero | Cómo se juega |
 |---|---|---|
-| **Minas** | Una rejilla de 5x5 casillas, una caja y un bloque rojo y otro verde para elegir el número de minas | Pulsa casillas para destaparlas; el bloque de oro cobra |
+| **Minas** | Un damero de 5x5 casillas dentro de un marco de luces del color del riesgo, una caja que parpadea y un bloque rojo y otro verde para elegir el número de minas | Pulsa casillas para destaparlas; el bloque de oro cobra |
 | **Torres** | Una fila de casillas por piso; los pisos ya subidos se vuelven verdes | Pulsa una casilla del piso iluminado; el bloque de oro cobra |
-| **Rasca y gana** | Un cartón de 3x3 | Tres clics rascan tres casillas |
-| **Tablero bomba** (grupo) | El tablero compartido de 9x4 | El turno pasa de jugador en jugador y el actual se coloca sobre el tablero |
+| **Rasca y gana** | Un cartón de 3x3 de lámina plateada en un marco de luces magenta | Tres clics rascan tres casillas |
+| **Tablero bomba** (grupo) | El tablero compartido de 9x4, con las luces del color del jugador en turno | El turno pasa de jugador en jugador y el actual se coloca sobre el tablero |
+
+**Cómo se ven los tableros.** Son bloques reales, repintados durante la ronda y devueltos
+después, con un pequeño kit de efectos encima:
+
+- **Un marco de luces** rodea cada tablero, con focos que corren a su alrededor como un letrero
+  de casino. En Minas su color es el riesgo de la siguiente casilla (verde, amarillo, naranja,
+  rojo) y corre más rápido cuanto mayor es; en el rasca y gana es magenta; en el tablero de
+  bombas es el color del jugador en turno, y se vuelve rojo y acelera en sus dos últimos
+  segundos.
+- **Las casillas ocultas forman un damero** de dos tonos, para que cada una se lea como su
+  propio botón. El rasca y gana es lámina plateada (hierro y piedra lisa).
+- **Las casillas giran** por un par de bloques antes de mostrar lo que esconden, con
+  partículas, un sonido y una línea que sube de ellas: lo que paga una casilla segura de Minas
+  (`x1.24`), el nombre del jugador que abrió una casilla del tablero de bombas.
+- **Los finales son un espectáculo propio.** Una mina estalla en un cráter de magma y las
+  demás minas explotan una a una, y las casillas seguras que nadie abrió se ven en verde
+  apagado; al cobrar, el camino se vuelve de oro desde el cajero. Rascar levanta polvo con
+  sonido de cepillo y deja el símbolo flotando sobre su color; al final se descubre el resto del
+  cartón atenuado y las casillas premiadas destellan. En el tablero de bombas cada casilla
+  segura toma el color de quien la abrió, una bomba lanza una onda expansiva por las casillas
+  de alrededor, un semáforo rojo, amarillo y verde da la salida, y al final las casillas del
+  ganador se vuelven de oro.
+- **Los menús van a juego.** El menú de Minas enmarca sus casillas en el color del riesgo,
+  muestra una escalera con lo que pagan las cinco siguientes y numera las esmeraldas en el
+  orden en que salieron; el del rasca y gana rasca en dos pasadas; el del tablero de bombas
+  pinta cada casilla del color de su jugador.
+
+Los efectos nunca deciden nada: la ronda se liquida primero y el tablero solo la muestra.
 
 El tablero en reposo forma parte de la construcción del mundo. Cada ronda devuelve sus casillas
 exactamente al bloque que tenían, así un tablero nunca conserva los restos de una partida

@@ -108,15 +108,20 @@ public final class InternalEconomy implements EconomyProvider {
     }
 
     /**
-     * Dumps to disk. Safe to call from an asynchronous thread.
+     * Dumps to disk now.
      */
     public void save() {
-        Map<String, Double> raw = new HashMap<>();
-        balances.forEach((id, value) -> raw.put(id.toString(), value));
-        JsonStore.write(plugin.getLogger(), file, gson, MAP_TYPE, raw);
+        render().run();
     }
 
     public void saveAsync() {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, this::save);
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, render());
+    }
+
+    /** Rendered on the calling thread, so the background write never reads a changing map. */
+    private Runnable render() {
+        Map<String, Double> raw = new HashMap<>();
+        balances.forEach((id, value) -> raw.put(id.toString(), value));
+        return JsonStore.prepare(plugin.getLogger(), file, gson.toJson(raw, MAP_TYPE));
     }
 }

@@ -1,6 +1,7 @@
 package com.chagui68.multiversegambling.listener;
 
 import com.chagui68.multiversegambling.MultiverseGamblingPlugin;
+import com.chagui68.multiversegambling.games.group.HotBombGame;
 import com.chagui68.multiversegambling.world.anim.Props;
 
 import org.bukkit.Material;
@@ -23,6 +24,8 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.LeavesDecayEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
@@ -46,6 +49,9 @@ import org.bukkit.event.world.EntitiesLoadEvent;
  *   <li>Only an administrator ({@code mvgam_admin}) can break or place blocks, empty or
  *   fill buckets, or take down frames and paintings. Fire, explosions, falling leaves,
  *   melting ice and trampled farmland cannot change it either.</li>
+ *   <li>Nobody gets hurt and nobody gets hungry. The one place where hits land is a hot
+ *   bomb round on its stage, where the bomb is passed by hitting: there every hit and
+ *   every other damage counts as zero.</li>
  * </ul>
  */
 public final class WorldProtectionListener implements Listener {
@@ -99,11 +105,40 @@ public final class WorldProtectionListener implements Listener {
         if (!casino(event.getWorld())) {
             return;
         }
+        // Props are never saved, so a tagged entity read from disk is a leftover of a crash
+        // or an older run: it goes, or the next show would stand next to an old copy.
+        Props.sweep(event.getEntities());
         for (Entity entity : event.getEntities()) {
-            if (entity instanceof LivingEntity && !(entity instanceof Player) && !(entity instanceof ArmorStand)
-                    && !entity.getScoreboardTags().contains(Props.TAG)) {
+            if (entity.isValid() && entity instanceof LivingEntity && !(entity instanceof Player)
+                    && !(entity instanceof ArmorStand) && !entity.getScoreboardTags().contains(Props.TAG)) {
                 entity.remove();
             }
+        }
+    }
+
+    // ----------------------------------------------------------------- players
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPlayerDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !casino(player.getWorld())) {
+            return;
+        }
+        HotBombGame hotBomb = plugin.games() == null ? null
+                : plugin.games().byId(HotBombGame.ID).orElse(null) instanceof HotBombGame game ? game : null;
+        if (hotBomb != null && hotBomb.playsOnStage(player.getUniqueId())) {
+            // The hit lands, with its knock-back, so passing the bomb feels like a hit.
+            event.setCancelled(false);
+            event.setDamage(0.0);
+            return;
+        }
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHunger(FoodLevelChangeEvent event) {
+        if (event.getEntity() instanceof Player player && casino(player.getWorld())
+                && event.getFoodLevel() < player.getFoodLevel()) {
+            event.setCancelled(true);
         }
     }
 

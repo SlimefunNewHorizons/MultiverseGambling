@@ -159,6 +159,13 @@ group:
     winner: '&aGana &f{player} &acon &6{pot} &adel bote.'
     survived: '&6&lHAS SOBREVIVIDO'
     survived-subtitle: '&f{prize}'
+    hit-hint: '&e&lGOLPEA &7a otro jugador para pasarle la bomba. Los golpes no hacen dano. El escenario queda cerrado hasta que acabe la ronda.'
+    hit-hint-house: '&e&lGOLPEA &7al crupier para pasarle la bomba; el vendra a golpearte para devolverla. El escenario queda cerrado hasta que acabe la ronda.'
+    carrying-hit: '&cBomba en tus manos &8| &7golpea a alguien! &8| &7bote &6{pot}'
+    hit-quick: '&7Golpea a alguien, rapido!'
+    locked-in: '&cEl escenario esta cerrado hasta que acabe la ronda.'
+    locked-out: '&cSe esta jugando una ronda de bomba: el escenario esta cerrado hasta que acabe.'
+    dealer-title: '&7Crupier'
   bomb-board:
     duel-intro: '&7Contra la casa: tu y el crupier os turnais, empiezas tu. Quien encuentre antes una bomba pierde. Ganar paga &f{multiplier}&7.'
     board: '&7Bote: &6{pot} &8| &7tablero de &f{tiles} &7casillas con &c{bombs} &7bombas.'
@@ -265,6 +272,22 @@ fairness:
   explanation: '&7Cada tirada sale de un secreto del servidor y de tu semilla. Cuando el secreto rote podras recalcularla y comprobar que nada se ha tocado.'
   your-seed: '&7Tu semilla actual es &f{seed}&7. Puedes cambiarla con &f/mvgam verify <texto>&7.'
   seed-changed: '&aTu semilla ahora es &f{seed}&a.'
+  header: '&8&m        &r &6Provably fair &8&m        '
+  rotated: '&aSecreto rotado. Revelado: &f{seed}&a. Nuevo hash: &f{hash}&a.'
+  audit:
+    current: '&7Secreto actual (hash): &f{hash}'
+    previous: '&7Secreto anterior: &f{seed}'
+    previous-hash: '&7Su hash publicado: &f{hash}'
+    none: 'ninguno todavia'
+    client: '&7Tu semilla de cliente: &f{seed}'
+    nonce: '&7Tiradas hechas con este secreto: &f{nonce}'
+  history:
+    header: '&8&m      &r &6Ultimas tiradas &8&m      '
+    empty: '&7Todavia no hay tiradas registradas.'
+    line: '&8#{nonce} &7{time} &8| &f{roll} &8(x{count}) &8| &7semilla &f{seed} &8| &7secreto &f{hash}'
+    revealed: '&7Secretos revelados (hash &8» &7secreto):'
+    revealed-line: '&8- &7{hash}... &8» &f{seed} &8({time})'
+    hint: '&7Comprueba una tirada: HMAC_SHA256(secreto, semilla:nonce:0), primeros 4 bytes / 2^32. El secreto de cada hash aparece aqui cuando rota.'
 
 # ---------------------------------------------------------------------------
 #  Selector de idioma: /mvgam language [codigo|reset]
@@ -577,11 +600,42 @@ command:
   balance-updated: '&aSaldo de &f{player} &aactualizado a &6{balance}&a.'
   reloaded: '&aConfiguracion y mensajes recargados. Partidas activas: &f{games}&a.'
   session-cancelled: '&aPartida de &f{player} &acerrada y dinero devuelto.'
+  no-stats: '&c&f{player} &ctodavia no ha jugado en el casino.'
+  not-enough-balance: '&c&f{player} &cno tiene &6{amount}&c.'
+  balance-refused: '&cLa economia rechazo mover &6{amount} &cpara &f{player}&c.'
+  nothing-to-cancel: '&7&f{game} &7es un juego en solitario: cancela al jugador con &f/mvgam cancel <jugador>&7.'
+  game-cancelled: '&aRonda de &f{game} &aanulada y dinero devuelto a todos.'
+  games:
+    header: '&8&m        &r &6Catalogo de MultiverseGambling &8&m        '
+    line: '  {state} &f{game} &7({id}) &8- &7{min} a {max}'
+  stats:
+    header: '&8&m        &r &6Estadisticas de {player} &8&m        '
+    games: '&7Partidas: &f{games} &8| &7Victorias: &f{wins} &8({rate})'
+    money: '&7Apostado: &f{wagered} &8| &7Devuelto: &f{returned}'
+    profit: '&7Beneficio: {profit} &8| &7RTP real: &f{rtp}'
+    best: '&7Mayor premio: &f{prize} &8| &7Juego favorito: &f{game}'
+  top:
+    header: '&8&m        &r &6Ranking &7({mode}) &8&m        '
+    empty: '&7Todavia no hay datos.'
+    line: '{colour}{position}. &f{player} &8- &f{value}'
+  info:
+    header: '&8&m        &r &6MultiverseGambling &8&m        '
+    economy: '&7Economia: &f{provider}'
+    games: '&7Juegos: &f{games} &7({active} activos)'
+    edge: '&7Ventaja de la casa: &f{edge}'
+    fairness: '&7Provably fair: &f{state}'
+    secret: '&7Secreto actual (hash): &f{hash}'
+    world: '&7Mundo: &f{world}'
+    enabled: 'activado'
+    disabled: 'desactivado'
 
 # Lineas de los cuatro juegos que se juegan pulsando los bloques de su arena.
 board:
   mines-status-choosing: '&c&l{count} &7minas en &f{tiles} &7casillas\n&7La primera casilla paga &a{next}\n&8Mas minas, mas paga cada casilla\n&crojo &8-1  &averde &8+1  &8pulsa una casilla para empezar'
   mines-status: '&7Minas: &c{count}  &7Siguiente casilla: &a{next}\n&7Cobrar ahora: &6{current} &7= &f{prize}'
+  mines-progress: '{bar} &f{revealed}&7/&f{safe} &8| &7mina la siguiente: {risk}'
+  scratch-status: '&d&lRASCA Y GANA &8| &7apuesta &f{bet}\n&7Rasca &f{left} &7mas {dots}\n&7Tres iguales pagan hasta &6{top}'
+  bomb-status: '&7Turno: {player}\n&7Bombas sin salir: &c{bombs} &8| &7jugadores: &f{alive}\n{bar} &f{revealed}&7/&f{tiles}'
   finished: '&7Ronda terminada. Pulsa el tablero para jugar otra vez.'
   mines-count: '&7Minas: &c{count}&7 de &f{tiles}&7. El &averde &7suma y el &crojo &7quita; pulsa una casilla para destapar.'
   cash-out: '&7Retirarse paga &f{prize}&7: pulsa el &6bloque dorado&7.'
@@ -840,6 +894,10 @@ panel:
     lost: '&7Has pisado una mina en la casilla &f{tile} &7y has perdido &f{bet}'
     cashed-subtitle: '&a{multiplier}'
     cashed: '&7Te has retirado a &f{multiplier} &7con &f{safe} &7casillas seguras de &f{total}'
+    risk: '&7Probabilidad de que la siguiente sea mina: {chance}'
+    ladder: '&6{multiplier}'
+    ladder-next: '&a&l{multiplier} &7- siguiente casilla'
+    ladder-lore: '&7Tras &f{step} &7casillas seguras: &f{prize}'
   coin-flip:
     title: '&8{game} &7· &6Elige una cara'
     side-heads: '&fcara'
@@ -1081,6 +1139,7 @@ panel:
       - '&ePulsa una casilla para destaparla'
     turn: '&7Turno de &f{player}'
     turn-lore: '&7Si no elige a tiempo, se destapa una casilla al azar.'
+    opened-by: '&7La abrio {player}'
   roulette:
     title: '&8{game} &7· &6Coloca tu apuesta'
     grid-title: '&8{game} &7· &6Elige un numero'

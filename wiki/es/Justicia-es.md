@@ -20,9 +20,10 @@ tirada = HMAC-SHA256(secretoDelServidor, semillaDelJugador:nonce:cursor)
 - El **nonce** cuenta las tiradas emitidas, y el **cursor** separa los varios valores aleatorios
   que un mismo juego puede necesitar.
 
-Cuando el secreto rota, se revela el anterior. El hash que te mostraron antes coincide ahora con
-el secreto que puedes leer: cualquiera puede rehacer las cuentas y comprobar que no se cambió
-nada.
+El secreto rota cada `fairness.rotate-every-hours` (24 por defecto), en cada reinicio y cuando
+un administrador usa `/mvgam verify rotate`. Entonces se revela el anterior: el hash que te
+mostraron antes coincide ahora con el secreto que puedes leer, y cualquiera puede rehacer las
+cuentas y comprobar que no se cambió nada.
 
 ## Auditar
 
@@ -39,6 +40,16 @@ secreto anterior, tu semilla de cliente y cuántas tiradas se han emitido en est
 
 Cambia tu semilla de cliente. Hazlo cuando quieras; el cambio se aplica a las tiradas
 posteriores.
+
+```
+/mvgam verify history
+/mvgam verify history house
+```
+
+Lista tus últimas 10 tiradas (o las de la casa, que deciden las rondas en grupo): nonce, hora,
+resultado, semilla de cliente y hash del secreto que las hizo, seguido de los últimos secretos
+revelados. Cuando el secreto de una tirada sale, recalcúlala: `HMAC_SHA256(secreto, semilla:nonce:0)`,
+toma los 4 primeros bytes como número sin signo y divide entre 2^32.
 
 ## Reglas que cumple el servicio
 

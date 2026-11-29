@@ -74,9 +74,7 @@ final class CasinoDecor {
 
         void clear() {
             for (Entity entity : entities) {
-                if (entity.isValid()) {
-                    entity.remove();
-                }
+                Props.remove(entity);
             }
             entities.clear();
         }
@@ -323,8 +321,7 @@ final class CasinoDecor {
     }
 
     private static void prepare(Display display) {
-        display.setPersistent(false);
-        display.addScoreboardTag(Props.TAG);
+        Props.mark(display);
         display.setBrightness(Props.FULL_BRIGHT);
         display.setShadowRadius(0.0f);
     }

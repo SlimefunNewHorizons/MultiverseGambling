@@ -1,6 +1,8 @@
 target/
 .idea/
 *.iml
+tools/
+.claude/
 .vscode/
 run/
 *.log
@@ -9,6 +11,7 @@ graphify-out/
 # Estado interno de las herramientas de desarrollo, no forma parte del proyecto.
 .freebuff/
 tools/
+publish.sh
 
 # Datos de ejecucion del plugin (se generan en la carpeta del servidor).
 balances.json

@@ -49,7 +49,7 @@ public final class ItemWager extends Wager {
     /**
      * Items actually handed back when the bet was settled.
      */
-    public int paid() {
+    public int itemsPaid() {
         return paid;
     }
 

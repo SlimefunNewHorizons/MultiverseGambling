@@ -5,14 +5,24 @@
 Every page of the project wiki lives here as plain Markdown, in both languages, so it is
 versioned next to the code and read straight from the repository:
 
-| Language | Pages |
-|---|---|
-| English | `Home.md`, `Installation.md`, `Commands.md`, `Permissions.md`, `Configuration.md`, `Casino-World.md`, `Languages.md`, `Games-Solo.md`, `Games-Group.md`, `Item-Bets.md`, `Poker.md`, `Fairness.md`, `Economy.md`, `Troubleshooting.md`, `Development.md`, `_Sidebar.md` |
-| Español | `Home-es.md`, `Instalacion-es.md`, `Comandos-es.md`, `Permisos-es.md`, `Configuracion-es.md`, `Mundo-Casino-es.md`, `Idiomas-es.md`, `Juegos-Solo-es.md`, `Juegos-Grupo-es.md`, `Apuestas-Items-es.md`, `Poker-es.md`, `Justicia-es.md`, `Economia-es.md`, `Problemas-es.md`, `Desarrollo-es.md`, `_Sidebar-es.md` |
+```
+wiki/
+├── README.md     this file (not published)
+├── publish.sh    pushes en/ and es/ to the GitHub wiki
+├── en/           English pages + _Sidebar.md
+└── es/           Spanish pages (-es suffix) + _Sidebar.md
+```
 
-The filenames are exactly the page names GitHub wants: pushing this folder to the wiki
-repository creates one page per file, and `_Sidebar.md` / `_Sidebar-es.md` become the
-navigation sidebar. After a push, GitHub needs a wiki page rebuilt to refresh the sidebar:
+| Folder | Pages |
+|---|---|
+| `en/` | `Home`, `Installation`, `Commands`, `Permissions`, `Configuration`, `Casino-World`, `Languages`, `Games-Solo`, `Games-Group`, `Item-Bets`, `Poker`, `Fairness`, `Economy`, `Troubleshooting`, `Development` |
+| `es/` | `Home-es`, `Instalacion-es`, `Comandos-es`, `Permisos-es`, `Configuracion-es`, `Mundo-Casino-es`, `Idiomas-es`, `Juegos-Solo-es`, `Juegos-Grupo-es`, `Apuestas-Items-es`, `Poker-es`, `Justicia-es`, `Economia-es`, `Problemas-es`, `Desarrollo-es` |
+
+The filenames are exactly the page names GitHub wants. GitHub ignores folders when it
+names wiki pages, so every filename must stay unique across `en/` and `es/` (hence the
+`-es` suffix). GitHub shows a single sidebar for the whole wiki: `en/_Sidebar.md` lists
+both languages and is the one published; `es/_Sidebar.md` is the Spanish index for
+reading the folder here. After a push, GitHub needs a wiki page rebuilt to refresh the sidebar:
 open any page, edit it and save, or run `/wiki` equivalents if your tooling supports it.
 
 ## Making the GitHub wiki tab appear
@@ -29,12 +39,12 @@ GitHub only creates once the feature is on **and** the first page exists:
 bash wiki/publish.sh
 ```
 
-The script clones the wiki repository, copies every page (skipping this file), commits and
-pushes. Run it again whenever you edit a page here.
+The script clones the wiki repository, replaces its pages with `en/` and `es/` (deleted
+pages disappear too), commits and pushes. Run it again whenever you edit a page here.
 
 ## Where the links point
 
-The README and the wiki pages link to each other by relative path (`wiki/Casino-World.md`),
+The README and the wiki pages link to each other by relative path (`wiki/en/Casino-World.md`),
 so everything works from the repository view even before the wiki tab is enabled. Once the
 wiki tab exists, the same pages are also reachable as
 `https://github.com/SlimefunNewHorizons/MultiverseGambling/wiki/<Page>`.
@@ -52,9 +62,11 @@ Cada página de la wiki del proyecto vive aquí como Markdown plano, en los dos 
 que queda versionada junto al código y se lee directamente desde el repositorio (ver la tabla
 de arriba).
 
-Los nombres de archivo son exactamente los nombres de página que quiere GitHub: subir esta
-carpeta al repositorio de la wiki crea una página por archivo, y `_Sidebar.md` /
-`_Sidebar-es.md` se convierten en la barra de navegación.
+Las páginas en inglés están en `en/` y las de español en `es/`. Los nombres de archivo son
+exactamente los nombres de página que quiere GitHub. GitHub ignora las carpetas al nombrar
+las páginas, así que cada nombre debe ser único entre `en/` y `es/` (de ahí el sufijo `-es`).
+GitHub muestra una sola barra lateral para toda la wiki: se publica `en/_Sidebar.md`, que
+lista los dos idiomas; `es/_Sidebar.md` es el índice en español para leer la carpeta aquí.
 
 ## Hacer que aparezca la pestaña Wiki de GitHub
 
@@ -70,13 +82,13 @@ GitHub solo crea cuando la función está activada **y** existe la primera pági
 bash wiki/publish.sh
 ```
 
-El script clona el repositorio de la wiki, copia todas las páginas (excepto este archivo),
-hace commit y las sube. Vuelve a ejecutarlo cada vez que edites una página aquí.
+El script clona el repositorio de la wiki, reemplaza sus páginas por `en/` y `es/` (las
+páginas borradas también desaparecen), hace commit y las sube. Vuelve a ejecutarlo cada vez que edites una página aquí.
 
 ## A dónde apuntan los enlaces
 
 El README y las páginas de la wiki se enlazan entre sí por ruta relativa
-(`wiki/Mundo-Casino-es.md`), así que todo funciona desde la vista del repositorio incluso
+(`wiki/es/Mundo-Casino-es.md`), así que todo funciona desde la vista del repositorio incluso
 antes de activar la pestaña. Cuando la pestaña exista, las mismas páginas también están en
 `https://github.com/SlimefunNewHorizons/MultiverseGambling/wiki/<Pagina>`.
 

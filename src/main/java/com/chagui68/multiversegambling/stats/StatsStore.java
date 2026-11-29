@@ -136,12 +136,20 @@ public final class StatsStore {
     }
 
     public void save() {
-        Map<String, PlayerStats> raw = new HashMap<>();
-        stats.forEach((id, value) -> raw.put(id.toString(), value));
-        JsonStore.write(plugin.getLogger(), file, gson, MAP_TYPE, raw);
+        snapshot().run();
     }
 
     public void saveAsync() {
-        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, this::save);
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, snapshot());
+    }
+
+    /**
+     * Rendered on the main thread, which is the only one that changes the statistics, so
+     * the background write never reads a map that is being modified.
+     */
+    private Runnable snapshot() {
+        Map<String, PlayerStats> raw = new HashMap<>();
+        stats.forEach((id, value) -> raw.put(id.toString(), value));
+        return JsonStore.prepare(plugin.getLogger(), file, gson.toJson(raw, MAP_TYPE));
     }
 }

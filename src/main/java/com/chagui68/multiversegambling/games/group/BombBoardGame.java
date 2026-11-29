@@ -13,6 +13,7 @@ import com.chagui68.multiversegambling.util.Text;
 import com.chagui68.multiversegambling.world.anim.ArenaStage;
 import com.chagui68.multiversegambling.world.board.ArenaBoard;
 import com.chagui68.multiversegambling.world.board.BoardGrid;
+import com.chagui68.multiversegambling.world.board.BoardStyle;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -40,6 +41,10 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
     private final Set<Integer> revealed = new LinkedHashSet<>();
     private final List<UUID> order = new ArrayList<>();
     private final Set<UUID> alive = new LinkedHashSet<>();
+    /** Seat of every player of the round, which gives them their colour on the board. */
+    private final java.util.Map<UUID, Integer> seats = new java.util.HashMap<>();
+    /** Who opened each tile, so the board shows it in their colour. */
+    private final java.util.Map<Integer, UUID> openedBy = new java.util.HashMap<>();
     private int turnIndex;
     private int turnTicks;
     private BombBoardGui board;
@@ -118,6 +123,11 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
         }
         alive.clear();
         alive.addAll(order);
+        seats.clear();
+        openedBy.clear();
+        for (int seat = 0; seat < order.size(); seat++) {
+            seats.put(order.get(seat), seat);
+        }
         turnIndex = 0;
         turnTicks = 0;
         counting = true;
@@ -180,6 +190,9 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
                 actionBarAllKey("group.bomb-board.ready", "seconds", 3 - timer / 20);
                 soundAll(Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, 1.3f);
             }
+            if (arena != null && timer % 20 == 1) {
+                arena.startLight(timer / 20);
+            }
             if (timer >= 60) {
                 counting = false;
                 openBoard();
@@ -208,6 +221,9 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
             return;
         }
         int limit = plugin.config().bombBoardTurnSeconds() * 20;
+        if (arena != null) {
+            arena.turnClock(currentId, limit - turnTicks);
+        }
         Player player = online(currentId);
         if (player != null) {
             int left = Math.max(0, (limit - turnTicks) / 20);
@@ -277,7 +293,11 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
             return;
         }
         revealed.add(cell);
+        openedBy.put(cell, playerId);
         turnTicks = 0;
+        if (arena != null) {
+            arena.opened(cell, playerId, bombs.contains(cell));
+        }
 
         if (bombs.contains(cell)) {
             alive.remove(playerId);
@@ -329,8 +349,9 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
             board = null;
         }
         if (arena != null) {
-            // Last frame: the bombs are shown and the board is left standing a moment.
-            arena.finish();
+            // Last frame: the bombs go off one by one, the winner's tiles turn to gold and
+            // the board is left standing until the finale is over.
+            arena.finish(alive.size() == 1 ? alive.iterator().next() : null);
             arena = null;
         }
         if (houseDuelActive()) {
@@ -404,9 +425,25 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
         revealed.clear();
         order.clear();
         alive.clear();
+        seats.clear();
+        openedBy.clear();
         turnIndex = 0;
         turnTicks = 0;
         counting = false;
+    }
+
+    /** Colour of a player on the board: their seat, gold for the house. */
+    private Material colourOf(UUID id) {
+        if (id == null || isHouse(id)) {
+            return Material.GOLD_BLOCK;
+        }
+        return BoardStyle.seat(seats.getOrDefault(id, 0));
+    }
+
+    /** Their name in their colour, for the lines over the board. */
+    private String colouredName(UUID id) {
+        String code = id == null || isHouse(id) ? "&6" : BoardStyle.seatColour(seats.getOrDefault(id, 0));
+        return code + playerName(id);
     }
 
     /**
@@ -427,7 +464,9 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
         @Override
         protected void render() {
             clearActions();
-            frame(Material.RED_STAINED_GLASS_PANE);
+            UUID turn = game.current();
+            frame(turn == null || isHouse(turn) ? Material.YELLOW_STAINED_GLASS_PANE
+                    : BoardStyle.seatPane(seats.getOrDefault(turn, 0)));
 
             set(4, Items.of(Material.GUNPOWDER)
                     .name(label(player(), "panel.bomb-board.info"))
@@ -445,13 +484,17 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
                 int slot = 9 + (cell / 9) * 9 + (cell % 9);
                 if (game.revealed.contains(cell)) {
                     boolean bomb = game.bombs.contains(cell);
-                    set(slot, Items.of(bomb ? Material.TNT : Material.EMERALD)
+                    UUID opener = game.openedBy.get(cell);
+                    set(slot, Items.of(bomb ? Material.FIRE_CHARGE : game.colourOf(opener))
                             .name(label(player(), bomb
                                     ? "panel.mines.bomb" : "panel.mines.safe"))
-                            .lore(label(player(), "panel.mines.tile", "number", cell + 1))
+                            .lore(label(player(), "panel.mines.tile", "number", cell + 1),
+                                    label(player(), "panel.bomb-board.opened-by",
+                                            "player", game.colouredName(opener)))
                             .build());
                 } else {
-                    set(slot, Items.of(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
+                    set(slot, Items.of(BoardStyle.checker(cell, 9, Material.LIGHT_GRAY_CONCRETE,
+                                    Material.LIGHT_GRAY_CONCRETE_POWDER))
                             .name(label(player(), "panel.mines.tile", "number", cell + 1))
                             .lore(label(player(), "panel.mines.click-reveal"))
                             .build(), e -> {
@@ -475,11 +518,17 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
     }
 
     /**
-     * The shared board painted on the arena: one tile per cell, the revealed safe
-     * tiles in green and the bombs in red, with the turn passing from player to
-     * player and the current one standing on the board.
+     * The shared board painted on the arena: a chessboard of grey tiles inside a frame of
+     * lights in the colour of the player whose turn it is, racing and turning red as their
+     * clock runs out. Every safe tile turns the colour of whoever opened it, with their name
+     * rising from it; a bomb leaves a crater of magma and a shock wave through the tiles
+     * round it. A red, yellow, green light starts the round, and at the end the rest of the
+     * bombs go off one by one while the winner's tiles turn to gold.
      */
     private final class BombBoardArena extends ArenaBoard {
+
+        /** How each tile looks once the finale reached it. */
+        private final java.util.Map<Integer, Material> ending = new java.util.HashMap<>();
 
         BombBoardArena(ArenaStage stage) {
             super(plugin, "bomb-board", stage, boardGrid());
@@ -520,12 +569,40 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
 
         @Override
         protected void onOpen() {
+            marquee(Material.RED_CONCRETE, Material.REDSTONE_BLOCK, 0);
             paint();
         }
 
         @Override
         protected void onClose() {
             arena = null;
+        }
+
+        /** The start light: red, then yellow, then green as the round begins. */
+        void startLight(int second) {
+            switch (second) {
+                case 0 -> marquee(Material.RED_CONCRETE, Material.REDSTONE_BLOCK, 0);
+                case 1 -> marquee(Material.YELLOW_CONCRETE, Material.OCHRE_FROGLIGHT, 0);
+                default -> marquee(Material.LIME_CONCRETE, Material.VERDANT_FROGLIGHT, 0);
+            }
+        }
+
+        /**
+         * The lights of the turn: the colour of the player, racing faster as their clock
+         * runs out and red for the last two seconds.
+         */
+        void turnClock(UUID turn, int ticksLeft) {
+            if (isHouse(turn)) {
+                marquee(Material.GOLD_BLOCK, Material.OCHRE_FROGLIGHT, 3);
+                return;
+            }
+            if (ticksLeft <= 40) {
+                marquee(Material.RED_CONCRETE, Material.REDSTONE_BLOCK, 1);
+            } else if (ticksLeft <= 100) {
+                marquee(colourOf(turn), Material.SEA_LANTERN, 2);
+            } else {
+                marquee(colourOf(turn), Material.SEA_LANTERN, 5);
+            }
         }
 
         /**
@@ -541,39 +618,121 @@ public final class BombBoardGame extends AbstractGroupGame implements BoardGame 
         }
 
         /**
-         * Final frame: every bomb is shown and the board is left standing a moment.
+         * A tile was opened: the colour of its player, or a blast with its shock wave.
          */
-        void finish() {
-            paintFinal();
+        void opened(int cell, UUID playerId, boolean bomb) {
+            if (!bomb) {
+                flip(cell, 2, Material.WHITE_CONCRETE);
+                burst(cell, org.bukkit.Particle.HAPPY_VILLAGER, 8, 0.3, 0.0);
+                popText(cell, Text.c(colouredName(playerId)));
+                return;
+            }
+            ending.put(cell, Material.MAGMA_BLOCK);
+            flip(cell, 2, Material.WHITE_CONCRETE, Material.RED_CONCRETE);
+            burst(cell, org.bukkit.Particle.EXPLOSION_EMITTER, 1, 0.0, 0.0);
+            burst(cell, org.bukkit.Particle.LAVA, 14, 0.5, 0.1);
+            sound(cell, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 0.8f);
+            popText(cell, Text.c("&c&l\u2620 " + colouredName(playerId)));
+            // The shock wave: the hidden tiles round the crater flash orange and settle back.
+            for (int near : grid().around(cell)) {
+                if (near < size() && !revealed.contains(near)) {
+                    later(2, () -> {
+                        flip(near, 3, Material.ORANGE_CONCRETE_POWDER);
+                        paintCell(near, cellMaterial(near));
+                    });
+                }
+            }
+        }
+
+        /**
+         * Final frame: every bomb left goes off one by one, the winner's tiles turn to gold
+         * and the board stays standing until the finale is over.
+         */
+        void finish(UUID winner) {
+            List<Integer> left = new ArrayList<>();
+            for (int bomb : bombs) {
+                if (!revealed.contains(bomb)) {
+                    left.add(bomb);
+                }
+            }
+            int gap = Math.max(1, Math.min(4, 40 / Math.max(1, left.size())));
+            for (int i = 0; i < left.size(); i++) {
+                int bomb = left.get(i);
+                later(6 + i * gap, () -> {
+                    ending.put(bomb, Material.TNT);
+                    flip(bomb, 2, Material.ORANGE_CONCRETE);
+                    paintCell(bomb, Material.TNT);
+                    burst(bomb, org.bukkit.Particle.LARGE_SMOKE, 6, 0.25, 0.02);
+                    sound(bomb, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.8f, 0.7f);
+                });
+            }
+            int afterBombs = 8 + left.size() * gap;
+            if (winner == null) {
+                marquee(Material.GRAY_CONCRETE, Material.GRAY_CONCRETE, 0);
+            } else {
+                marquee(Material.GOLD_BLOCK, Material.OCHRE_FROGLIGHT, 1);
+                List<Integer> mine = new ArrayList<>();
+                openedBy.forEach((cell, who) -> {
+                    if (who.equals(winner) && !bombs.contains(cell)) {
+                        mine.add(cell);
+                    }
+                });
+                for (int i = 0; i < mine.size(); i++) {
+                    int cell = mine.get(i);
+                    later(afterBombs + i * 2, () -> {
+                        ending.put(cell, Material.GOLD_BLOCK);
+                        flip(cell, 2, Material.YELLOW_CONCRETE);
+                        paintCell(cell, Material.GOLD_BLOCK);
+                        burst(cell, org.bukkit.Particle.WAX_ON, 6, 0.3, 0.0);
+                    });
+                }
+                int last = mine.isEmpty() ? -1 : mine.get(mine.size() - 1);
+                later(afterBombs + mine.size() * 2 + 2, () -> {
+                    if (last >= 0) {
+                        burst(last, org.bukkit.Particle.TOTEM_OF_UNDYING, 30, 0.5, 0.3);
+                        popText(last, Text.c("&6&l\u2605 " + colouredName(winner)));
+                    }
+                });
+            }
             linger();
         }
 
         /**
-         * Paints the board as it stands: hidden tiles in grey and the revealed ones
-         * green or, when a bomb went off there, red.
+         * Paints the board as it stands: hidden tiles on a grey chessboard, the opened ones
+         * in the colour of their player or as a crater, and the state of the round above.
          */
         void paint() {
             for (int cell = 0; cell < size(); cell++) {
-                Material material = boardTile();
-                if (revealed.contains(cell)) {
-                    material = bombs.contains(cell) ? Material.TNT : Material.EMERALD_BLOCK;
-                }
-                paintCell(cell, material);
+                paintCell(cell, cellMaterial(cell));
             }
-            paintFiller();
-        }
-
-        private void paintFinal() {
-            for (int cell = 0; cell < size(); cell++) {
-                paintCell(cell, bombs.contains(cell) ? Material.TNT : Material.EMERALD_BLOCK);
-            }
-            paintFiller();
-        }
-
-        private void paintFiller() {
             for (int cell = size(); cell < grid().cellCount(); cell++) {
                 paintCell(cell, boardFiller());
             }
+            UUID turn = current();
+            int exploded = 0;
+            for (int cell : revealed) {
+                if (bombs.contains(cell)) {
+                    exploded++;
+                }
+            }
+            Player reader = turn == null ? null : online(turn);
+            status(Text.c(plugin.messages().forSender(reader, "board.bomb-status",
+                    "player", turn == null ? "-" : colouredName(turn),
+                    "bombs", bombCount() - exploded,
+                    "revealed", revealed.size(), "tiles", size(),
+                    "alive", alive.size(),
+                    "bar", Text.bar(size() <= 0 ? 0 : revealed.size() / (double) size(), 12, "&a█", "&8█"))));
+        }
+
+        private Material cellMaterial(int cell) {
+            Material ended = ending.get(cell);
+            if (ended != null) {
+                return ended;
+            }
+            if (revealed.contains(cell)) {
+                return bombs.contains(cell) ? Material.MAGMA_BLOCK : colourOf(openedBy.get(cell));
+            }
+            return BoardStyle.checker(cell, grid().columns(), boardTile(), Material.GRAY_CONCRETE_POWDER);
         }
 
         private boolean live() {

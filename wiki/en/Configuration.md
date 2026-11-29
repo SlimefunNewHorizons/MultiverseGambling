@@ -35,6 +35,7 @@ the catalogue and the casino world is built without its arena.
 | Key | Default | Meaning |
 |---|---|---|
 | `provably-fair` | `true` | Publishes the hash of the secret and lets anybody audit every roll. Leaving it on is strongly recommended |
+| `rotate-every-hours` | `24` | Hours a secret is used before it is revealed and replaced. `0` rotates only on restart or with `/mvgam verify rotate` |
 
 ## `data`
 
@@ -80,8 +81,8 @@ Shared by the nine group games.
 | Key | Default | Meaning |
 |---|---|---|
 | `betting-seconds` | `20` | How long the betting window stays open |
-| `max-players` | `24` | Seat limit per round |
-| `countdown` | `5` | Countdown before the round starts |
+| `max-players` | `24` | Seat limit per round. Each game has its own limit too; the lower one wins |
+| `countdown` | `5` | Last seconds of the betting window counted out loud |
 | `house-commission` | `0.0` | What the house keeps from the jackpot, the raffle and dice poker |
 
 Per game:

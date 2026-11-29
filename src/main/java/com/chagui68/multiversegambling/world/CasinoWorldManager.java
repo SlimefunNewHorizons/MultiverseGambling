@@ -100,6 +100,11 @@ public final class CasinoWorldManager {
         if (!ensure()) {
             return false;
         }
+        // Nothing is ours yet at startup: every prop already standing is a leftover.
+        int leftovers = com.chagui68.multiversegambling.world.anim.Props.sweep(world.getEntities());
+        if (leftovers > 0) {
+            plugin.getLogger().info("Removed " + leftovers + " leftover show entities from the casino world.");
+        }
         if (plugin.config().worldBuildStructures() && !upToDate()) {
             plugin.getLogger().info("Building the casino world '" + world.getName() + "' (design v"
                     + DESIGN_VERSION + "); it takes a few seconds and the server keeps running meanwhile.");
@@ -213,6 +218,9 @@ public final class CasinoWorldManager {
             world.setGameRule(GameRules.MOB_GRIEFING, false);
             world.setGameRule(GameRules.ADVANCE_WEATHER, false);
             world.setGameRule(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0);
+            // Hits must reach the damage event: the casino turns all damage off itself, and
+            // the hot bomb is passed by hitting.
+            world.setGameRule(GameRules.PVP, true);
             world.setStorm(false);
             world.setThundering(false);
             long time = plugin.config().worldTime();

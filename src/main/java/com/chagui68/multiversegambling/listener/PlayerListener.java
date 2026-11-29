@@ -24,6 +24,11 @@ public final class PlayerListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
+        // A chair of an older table can come back under a player who left sitting on it.
+        org.bukkit.entity.Entity vehicle = event.getPlayer().getVehicle();
+        if (vehicle != null) {
+            com.chagui68.multiversegambling.world.anim.Props.sweep(java.util.List.of(vehicle));
+        }
         plugin.economy().ensureAccount(event.getPlayer());
         // Winnings in items settled while the player was away are handed over once the
         // inventory is ready.

@@ -17,6 +17,8 @@ public class Wager {
     private final String id;
     private final String wallet;
     private boolean settled;
+    private boolean refunded;
+    private double paid;
     boolean tracked = true;
 
     Wager(Ledger economy, UUID playerId, double amount) {
@@ -52,6 +54,16 @@ public class Wager {
         return settled;
     }
 
+    /** True when the stake came back without the round being played (a void or a leave). */
+    public boolean wasRefunded() {
+        return refunded;
+    }
+
+    /** What the settlement handed back: 0 for a loss or a bet still open. */
+    public double paid() {
+        return paid;
+    }
+
     /**
      * Pays {@code amount * multiplier}. Returns the money taken when it wins.
      */
@@ -66,7 +78,11 @@ public class Wager {
     /**
      * Returns the capital (push or voided round).
      */
-    public boolean refund() {
+    public synchronized boolean refund() {
+        if (settled) {
+            return false;
+        }
+        refunded = true;
         return payAbsolute(amount);
     }
 
@@ -84,6 +100,7 @@ public class Wager {
             economy.logger().severe("Invalid payout " + payout + " for bet " + id + "; refunding the stake.");
             clean = amount;
         }
+        paid = clean;
         boolean ok = deliver(clean);
         economy.settled(this, clean, ok);
         return ok;
@@ -109,12 +126,5 @@ public class Wager {
             settled = true;
             economy.settled(this, 0, true);
         }
-    }
-
-    /**
-     * Net profit of this bet, or 0 when it has not been settled yet.
-     */
-    public double profit() {
-        return settled ? -amount : 0;
     }
 }

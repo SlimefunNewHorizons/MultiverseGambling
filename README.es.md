@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <b>Español</b> · <a href="wiki/Home-es.md">Wiki</a>
+  <a href="README.md">English</a> · <b>Español</b> · <a href="wiki/es/Home-es.md">Wiki</a>
   <br/>
   <sub>Un proyecto de <b>Drakes Labs</b> · creado y mantenido por <b>Chagui68</b></sub>
 </p>
@@ -31,7 +31,7 @@ sitio, cada tirada de dinero sale de un **azar verificable** y cada tabla de pre
 
 | | |
 |---|---|
-| 🎰 **22 juegos** | Ruleta, tragaperras, crash, minas, torres, blackjack, plinko, carreras, bote... |
+| 🎰 **22 juegos** | Ruleta, tragamonedas, crash, minas, torres, blackjack, plinko, carreras, bote... |
 | 🏛️ **Mundo casino** | Un mundo de 500 × 500 que se construye solo: plaza, bulevares y un pabellón por juego |
 | ✨ **Espectáculos en vivo** | Ruletas que giran, bolas que caen, cohetes y cartas hechos con block e item displays |
 | 🔘 **Botones holográficos** | Retirarse, pedir carta, plantarse o elegir lado con botones flotantes en la arena |
@@ -74,12 +74,18 @@ construcción**, no por cuidado al escribir el código.
 
 1. **La matemática del azar vive en `com.chagui68.multiversegambling.engine`, sin Bukkit.**
    Son clases de Java puro (ruleta, minas, crash, plinko, blackjack, póker de dados,
-   tragaperras, rasca, rueda de premios, azar verificable). Se testean en milisegundos y el
+   tragamonedas, rasca, rueda de premios, azar verificable). Se testean en milisegundos y el
    plugin solo puede *usar* esas fórmulas, nunca reinterpretarlas.
 
 2. **Todo el dinero pasa por `EconomyManager` y `Wager`.** Una apuesta se retira del
    monedero al empezar y queda envuelta en un objeto que **solo se puede liquidar una vez**.
-   Pagar dos veces la misma jugada deja de ser posible, no improbable.
+   Pagar dos veces la misma jugada deja de ser posible, no improbable. La apuesta se
+   anota en un diario (`bet-journal`) al salir del monedero y se borra cuando llega el
+   pago; un cierre inesperado o un pago que la economía rechaza la deja ahí como dinero
+   debido, que se reintenta al entrar, cada minuto y al arrancar. Cada ronda liquidada,
+   también las de grupo, se añade a `history/rounds-AAAA-MM-DD.jsonl`, y los archivos de
+   datos se escriben en un temporal y se cambian de un solo paso, así que un cierre nunca
+   deja medio monedero.
 
 3. **El azar que decide dinero es siempre `FairnessService`.** El `Rng` normal solo se usa
    para pintar animaciones. Cualquiera puede reproducir una tirada después.
@@ -152,7 +158,8 @@ no hay que pegar nada a mano y el mundo de juego queda limpio.
 
 Por defecto crea un **mundo plano de 500 × 500 bloques** llamado `mvgam_casino` con borde
 centrado, siempre a mediodía, sin criaturas y con bloques que solo los administradores pueden
-cambiar, y levanta:
+cambiar. Es una **zona segura**: nadie recibe daño ni pasa hambre (la bomba caliente es el
+único sitio donde los golpes llegan, y no hacen daño). Levanta:
 
 - una **plaza de mármol** (radio 36) con una fuente iluminada, anillos de oro, farolas grandes
   y jardineras, una moneda de oro gigante girando sobre la fuente y un cartel de bienvenida en
@@ -194,14 +201,14 @@ iluminadas:
 | **Ruleta de la suerte** | Una rueda de la fortuna de pie con sus multiplicadores, que se para bajo un puntero dorado |
 | **Ruleta de colores** (grupo) | La rueda real de 18 rojas, 18 negras y una verde, con su bola |
 | **Bote** y **Rifa** (grupo) | Una rueda de la fortuna con una porción con nombre por jugador, del tamaño de su apuesta o de sus boletos |
-| **Tragaperras** | Una máquina iluminada: se tira de la palanca y tres tambores giran y se paran en la línea de pago |
+| **Tragamonedas** | Una máquina iluminada: se tira de la palanca y tres tambores giran y se paran en la línea de pago |
 | **Plinko** | Una pared de clavijas con los multiplicadores bajo los cubos y una bola que salta siguiendo los rebotes reales |
 | **Crash** | Un cohete que sube por la curva del multiplicador en una gráfica, y sale volando en dorado o estalla |
 | **Dados** | Un marcador con la zona ganadora, un dado que rueda y un contador que gira hasta la tirada |
 | **Póker de dados** (grupo) | Cinco dados lanzados sobre una mesa de fieltro que se asientan uno a uno |
 | **Carrera** (grupo) | Caballos de verdad con armadura teñida galopando en una pista escalonada |
 | **Ruleta rusa** (grupo) | Un revólver gigante cuyo tambor gira y se para bajo el percutor antes de disparar o hacer clic |
-| **Bomba caliente** (grupo) | Una TNT que late con la mecha ardiendo y una TNT pequeña sobre la cabeza de quien la tiene |
+| **Bomba caliente** (grupo) | Una TNT que late con la mecha ardiendo y una TNT pequeña sobre la cabeza de quien la tiene. La sala está en el escenario y se pasa la bomba **golpeándose** (sin daño); el escenario queda cerrado con un anillo rojo hasta que acaba la ronda, y contra la casa un crupier se acerca a golpearte |
 | **Cara o cruz** y **Duelo** | Una moneda lanzada desde un pedestal que cae de canto; el duelo cuelga a los lados las cabezas de ambos jugadores |
 | **Blackjack** y **Alto-bajo** | Una mesa de cartas donde las cartas vuelan desde el sabot y se voltean |
 
@@ -217,10 +224,38 @@ y, a partir de ahí, las casillas son la entrada.
 
 | Juego | Tablero | Cómo se juega |
 |---|---|---|
-| **Minas** | Una rejilla de 5x5, un cajero y dos bloques para elegir cuántas minas hay | Pulsa casillas para destaparlas; el bloque dorado cobra |
+| **Minas** | Un damero de 5x5 dentro de un marco de luces del color del riesgo, un cajero que parpadea y dos bloques para elegir cuántas minas hay | Pulsa casillas para destaparlas; el bloque dorado cobra |
 | **Torres** | Una fila de casillas por piso, con los pisos ya subidos en verde | Pulsa una casilla del piso encendido; el bloque dorado cobra |
-| **Rasca y Gana** | Una tarjeta de 3x3 | Tres clics rascan tres casillas |
-| **Tablero de Bombas** (grupo) | El tablero compartido de 9x4 | El turno pasa de jugador en jugador y al que le toca se coloca sobre el tablero |
+| **Rasca y Gana** | Una tarjeta de 3x3 de lámina plateada en un marco de luces magenta | Tres clics rascan tres casillas |
+| **Tablero de Bombas** (grupo) | El tablero compartido de 9x4, con las luces del color del jugador en turno | El turno pasa de jugador en jugador y al que le toca se coloca sobre el tablero |
+
+**Cómo se ven los tableros.** Son bloques reales, repintados durante la ronda y devueltos
+después, con un pequeño kit de efectos encima:
+
+- **Un marco de luces** rodea cada tablero, con focos que corren a su alrededor como un letrero
+  de casino. En Minas su color es el riesgo de la siguiente casilla (verde, amarillo, naranja,
+  rojo) y corre más rápido cuanto mayor es; en el rasca y gana es magenta; en el tablero de
+  bombas es el color del jugador en turno, y se vuelve rojo y acelera en sus dos últimos
+  segundos.
+- **Las casillas ocultas forman un damero** de dos tonos, para que cada una se lea como su
+  propio botón. El rasca y gana es lámina plateada (hierro y piedra lisa).
+- **Las casillas giran** por un par de bloques antes de mostrar lo que esconden, con
+  partículas, un sonido y una línea que sube de ellas: lo que paga una casilla segura de Minas
+  (`x1.24`), el nombre del jugador que abrió una casilla del tablero de bombas.
+- **Los finales son un espectáculo propio.** Una mina estalla en un cráter de magma y las
+  demás minas explotan una a una, y las casillas seguras que nadie abrió se ven en verde
+  apagado; al cobrar, el camino se vuelve de oro desde el cajero. Rascar levanta polvo con
+  sonido de cepillo y deja el símbolo flotando sobre su color; al final se descubre el resto del
+  cartón atenuado y las casillas premiadas destellan. En el tablero de bombas cada casilla
+  segura toma el color de quien la abrió, una bomba lanza una onda expansiva por las casillas
+  de alrededor, un semáforo rojo, amarillo y verde da la salida, y al final las casillas del
+  ganador se vuelven de oro.
+- **Los menús van a juego.** El menú de Minas enmarca sus casillas en el color del riesgo,
+  muestra una escalera con lo que pagan las cinco siguientes y numera las esmeraldas en el
+  orden en que salieron; el del rasca y gana rasca en dos pasadas; el del tablero de bombas
+  pinta cada casilla del color de su jugador.
+
+Los efectos nunca deciden nada: la ronda se liquida primero y el tablero solo la muestra.
 
 Los tableros forman parte de la construcción del mundo. Cada ronda devuelve sus casillas a
 como estaban, y los mismos interruptores de `world.animations` los gobiernan: con
@@ -258,14 +293,14 @@ Cosas que conviene saber:
 - Los nombres flotantes usan el catálogo del idioma por defecto, así que un servidor en
   español tiene los pabellones rotulados en español.
 
-La referencia completa está en la página [Mundo](wiki/Mundo-Casino-es.md) de la wiki.
+La referencia completa está en la página [Mundo](wiki/es/Mundo-Casino-es.md) de la wiki.
 
 ---
 
 ## Apuestas con ítems
 
 El dinero no es lo único que se apuesta. Seis juegos en solitario aceptan **ítems** como
-apuesta: **Ruleta clásica, Tragaperras, Dados, Plinko, Ruleta de la suerte y Cara o cruz**.
+apuesta: **Ruleta clásica, Tragamonedas, Dados, Plinko, Ruleta de la suerte y Cara o cruz**.
 Elige **❖ Apostar items** en el menú de apuesta y se abre un cofre especial:
 
 1. Coloca los ítems que quieres apostar en el centro del cofre: **un solo tipo de ítem, la
@@ -387,7 +422,7 @@ language:
 ```
 
 Los detalles, incluido cómo añadir un tercer idioma, están en la página
-[Idiomas](wiki/Idiomas-es.md) de la wiki.
+[Idiomas](wiki/es/Idiomas-es.md) de la wiki.
 
 ---
 
@@ -421,7 +456,7 @@ misma ventaja de la casa que los juegos en solitario, así que una mesa nunca se
 |---|---|---|---|
 | **Ruleta de Colores** | `color-roulette` | Cada uno apuesta a rojo, negro o verde. El verde es una casilla única, así que paga ~36x con la misma ventaja que el rojo. | 2-24 |
 | **Bote Común** | `jackpot` | Todos ponen dinero y las papeletas son proporcionales a lo apostado. Un ganador se lo lleva todo. | 2-24 |
-| **Bomba Caliente** | `hot-bomb` | La TNT pasa de mano en mano con una mecha sorteada. Al que le pille, fuera y su dinero al bote. | 2-12 |
+| **Bomba Caliente** | `hot-bomb` | Golpea a alguien para pasarle la TNT antes de que se acabe la mecha sorteada. Al que le pille, fuera y su dinero al bote. | 2-12 |
 | **Tablero de Bombas** | `bomb-board` | Tablero compartido con bombas escondidas; por turnos cada uno destapa. El último en pie cobra. | 2-12 |
 | **Ruleta Rusa** | `russian-roulette` | Por turnos, cada uno aprieta el gatillo con 1 bala en 6 recámaras. El superviviente se lleva el bote. | 2-8 |
 | **Carrera de Caballos** | `race` | 8 caballos con probabilidades publicadas. Elegir el favorito paga poco; el tapado, mucho. | 2-24 |
@@ -470,11 +505,13 @@ Al arrancar, el plugin genera un secreto y **publica su hash**:
 /mvgam verify
 ```
 
-Cada tirada se deriva de `HMAC-SHA256(secreto, semillaDelJugador:nonce:cursor)`. Cuando el
-secreto rota, se revela el anterior y cualquiera puede recalcular las tiradas para comprobar
-que la casa no las retocó. La semilla de cliente es tuya y se puede cambiar con
-`/mvgam verify <texto>`; mezclarla con el secreto del servidor es lo que impide que el
-servidor pueda elegir el resultado después de conocerte.
+Cada tirada se deriva de `HMAC-SHA256(secreto, semillaDelJugador:nonce:cursor)`. El secreto
+rota cada `fairness.rotate-every-hours` (24 por defecto), en cada reinicio y con
+`/mvgam verify rotate` (admin); entonces `/mvgam verify` **revela** el anterior.
+`/mvgam verify history` lista tus últimas tiradas con su nonce, semilla y hash del secreto,
+para que puedas recalcular cada una cuando su secreto salga. La semilla de cliente es tuya y
+se puede cambiar con `/mvgam verify <texto>`; mezclarla con el secreto del servidor es lo que
+impide que el servidor pueda elegir el resultado después de conocerte.
 
 Las tiradas de las partidas en grupo se atribuyen a la identidad fija del casino (UUID
 cero), así que una ronda de bomba caliente o una carrera se puede auditar entera, paso a
@@ -492,14 +529,17 @@ paso.
 | `/mvgam play <id> house` | Juega un juego de grupo directamente contra la casa |
 | `/mvgam action <accion>` | Punto de entrada de los **botones del chat** (shoot, horse 3, accept...) |
 | `/mvgam balance [jugador]` | Consulta el saldo |
-| `/mvgam stats [jugador]` | Estadísticas: partidas, retorno real, juego favorito |
+| `/mvgam stats [jugador]` | Estadísticas: partidas, retorno real, juego favorito. Sirve con cualquier jugador que haya jugado, conectado o no |
 | `/mvgam top [profit\|wagered\|prize]` | Ranking del servidor |
 | `/mvgam verify [semilla]` | Auditoría del azar y cambio de semilla |
+| `/mvgam verify history [house]` | Tus últimas tiradas (o las de la casa) con todo lo necesario para recalcularlas |
+| `/mvgam verify rotate` | Revela el secreto actual y empieza uno nuevo (admin) |
 | `/mvgam world [build\|info]` | Te lleva al mundo casino, lo reconstruye, o informa de qué le falta |
 | `/mvgam language [codigo\|reset]` | Cambia el idioma que lee este jugador |
 | `/mvgam info` | Economía activa, juegos y secreto actual |
 | `/mvgam give \| take \| set` | Administración de saldo |
-| `/mvgam cancel <jugador>` | Cierra la partida de alguien y devuelve su dinero |
+| `/mvgam cancel <jugador>` | Cierra la partida en solitario de alguien y devuelve su dinero |
+| `/mvgam cancel game <id>` | Anula la ronda en curso de un juego de mesa y devuelve el dinero a todos |
 | `/mvgam reload` | Recarga config y mensajes sin tocar las partidas en curso |
 
 El comando es `/mvgam` y **no tiene alias**: cada subcomando tiene una sola forma, así que el
@@ -525,9 +565,9 @@ Todo está en `plugins/MultiverseGambling/config.yml`, en inglés y comentado: e
 (`provider`, `currency`, `format`, `starting-balance`), ventaja de la casa y límites de
 apuesta, fairness, el intervalo de guardado, `language`, `world`, los valores compartidos de
 `group` y una entrada por juego con sus opciones. La página
-[Configuración](wiki/Configuracion-es.md)
+[Configuración](wiki/es/Configuracion-es.md)
 de la wiki tiene todas las claves; y antes de tocar una tabla de premios lee la cabecera del
-archivo: el retorno de tragaperras, plinko, rasca y ruleta de la suerte está fijado por
+archivo: el retorno de tragamonedas, plinko, rasca y ruleta de la suerte está fijado por
 tests, así que ejecuta `mvn test` tras cambiar pesos o pagos.
 
 ---
@@ -609,7 +649,7 @@ bloque `catalog.<id-juego>` en cada `lang/*.yml`.
 - **Valor esperado del Crash.** Retirarse en cualquier objetivo tiene el mismo valor
   esperado, comprobado por fórmula y con 400.000 simulaciones.
 - **Nada puede pagar de más.** La tabla del Plinko nunca devuelve más de lo que cobra, ni
-  siquiera sin tope; la tragaperras está calibrada al 94.75%; el rasca al 92.15%; y un test
+  siquiera sin tope; la tragamonedas está calibrada al 94.75%; el rasca al 92.15%; y un test
   auxiliar crea a propósito una rueda que regala dinero para comprobar que el detector de
   trampas funciona.
 - **Uniformidad del azar verificable.** 100.000 tiradas repartidas en 10 cubos, cada uno al

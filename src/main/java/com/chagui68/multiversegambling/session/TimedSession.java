@@ -58,7 +58,14 @@ public abstract class TimedSession implements SoloSession {
         }
         if (elapsed >= duration) {
             cancelled = true;
-            onFinish();
+            try {
+                onFinish();
+            } catch (RuntimeException error) {
+                // A round that broke while paying out is closed like an interrupted one, so
+                // its stake comes back (a bet already paid ignores the refund).
+                onCancel();
+                throw error;
+            }
             return;
         }
         onFrame(elapsed, duration);

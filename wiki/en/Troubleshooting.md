@@ -33,7 +33,16 @@ also lose their arena in the next `/mvgam world build`.
 /mvgam cancel <player>
 ```
 
-Closes their game and refunds the stake. It needs `mvgam_admin`.
+Closes their game and refunds the stake. It needs `mvgam_admin`. A whole table that got stuck
+(a group round or the poker table) is voided with `/mvgam cancel game <id>`, which refunds
+everybody in it.
+
+## "Where did my bet go?"
+
+Open `plugins/MultiverseGambling/history/rounds-YYYY-MM-DD.jsonl` and search for the
+player's name or UUID: every settled round is there with its game, stake, payout and result.
+A bet that is still open, or a payout the economy refused, is in `bet-journal` and is paid
+back on the player's next join (or within a minute).
 
 ## The money is not mine, it is the server's
 

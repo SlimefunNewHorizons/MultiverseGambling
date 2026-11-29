@@ -147,6 +147,8 @@ public abstract class ArenaShow {
         }
         STANDING.add(this);
         stage().load();
+        // Nothing of an older show may still stand where this one is built.
+        stage.sweep();
         onStart();
         if (plugin.isEnabled()) {
             clock = plugin.getServer().getScheduler().runTaskTimer(plugin, this::animate, 1L, 1L);
@@ -230,9 +232,7 @@ public abstract class ArenaShow {
         BY_ARENA.remove(stage.arena().gameId(), this);
         stopClock();
         for (Entity entity : props) {
-            if (entity != null && entity.isValid()) {
-                entity.remove();
-            }
+            Props.remove(entity);
         }
         props.clear();
         for (HoloButton button : buttons) {
@@ -285,8 +285,7 @@ public abstract class ArenaShow {
      */
     protected final <T extends Entity> T spawn(Location location, Class<T> type, Consumer<T> setup) {
         T entity = stage().world().spawn(location, type, spawned -> {
-            spawned.setPersistent(false);
-            spawned.addScoreboardTag(Props.TAG);
+            Props.mark(spawned);
             if (spawned instanceof Display display) {
                 display.setBrightness(Props.FULL_BRIGHT);
                 display.setViewRange(1.5f);
@@ -445,9 +444,7 @@ public abstract class ArenaShow {
      * Removes one prop before the end of the show.
      */
     protected final void discard(Entity entity) {
-        if (entity != null && entity.isValid()) {
-            entity.remove();
-        }
+        Props.remove(entity);
         props.remove(entity);
     }
 

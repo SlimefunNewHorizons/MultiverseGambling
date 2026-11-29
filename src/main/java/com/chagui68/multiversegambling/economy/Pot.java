@@ -18,11 +18,23 @@ import org.bukkit.entity.Player;
  */
 public final class Pot {
 
+    /**
+     * Told about every bet the pot settles as a played round (refunds are not rounds).
+     */
+    @FunctionalInterface
+    public interface Recorder {
+        void record(UUID playerId, double staked, double paid);
+    }
+
     private final EconomyManager economy;
+    private final String gameId;
+    private final Recorder recorder;
     private final Map<UUID, Wager> wagers = new LinkedHashMap<>();
 
-    public Pot(EconomyManager economy) {
+    public Pot(EconomyManager economy, String gameId, Recorder recorder) {
         this.economy = economy;
+        this.gameId = gameId;
+        this.recorder = recorder;
     }
 
     /**
@@ -163,10 +175,18 @@ public final class Pot {
     }
 
     /**
-     * Applies a result to every bet and empties the pot.
+     * Applies a result to every bet and empties the pot. Every bet that was played (not
+     * refunded) goes to the statistics, so a group round counts like a solo one.
      */
     public void settle(BiConsumer<UUID, Wager> settlement) {
         wagers.forEach(settlement);
+        if (recorder != null) {
+            wagers.forEach((id, wager) -> {
+                if (wager.isSettled() && !wager.wasRefunded()) {
+                    recorder.record(id, wager.amount(), wager.paid());
+                }
+            });
+        }
         wagers.clear();
     }
 

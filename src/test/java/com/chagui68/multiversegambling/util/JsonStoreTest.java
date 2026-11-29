@@ -83,5 +83,32 @@ class JsonStoreTest {
         Map<String, Double> balances = JsonStore.read(logger, file, gson, MAP_TYPE);
         assertEquals(Double.valueOf(12.0), balances.get("1"));
         assertFalse(file.toPath().resolveSibling("balances.json.corrupt").toFile().exists());
+        assertFalse(file.toPath().resolveSibling("balances.json.tmp").toFile().exists(),
+                "the temporary file was left behind");
+    }
+
+    @Test
+    void anOlderSnapshotNeverOverwritesANewerOne(@TempDir Path folder) {
+        File file = folder.resolve("balances.json").toFile();
+        // The autosave renders first but finishes last, after the final save on shutdown.
+        Runnable older = JsonStore.prepare(logger, file, gson.toJson(Map.of("1", 1.0), MAP_TYPE));
+        Runnable newer = JsonStore.prepare(logger, file, gson.toJson(Map.of("1", 2.0), MAP_TYPE));
+        newer.run();
+        older.run();
+        Map<String, Double> balances = JsonStore.read(logger, file, gson, MAP_TYPE);
+        assertEquals(Double.valueOf(2.0), balances.get("1"));
+    }
+
+    @Test
+    void aSecondBrokenFileDoesNotReplaceTheFirst(@TempDir Path folder) throws IOException {
+        File file = folder.resolve("balances.json").toFile();
+        Files.writeString(file.toPath(), "{broken", StandardCharsets.UTF_8);
+        assertNull(JsonStore.read(logger, file, gson, MAP_TYPE));
+        Files.writeString(file.toPath(), "{broken again", StandardCharsets.UTF_8);
+        assertNull(JsonStore.read(logger, file, gson, MAP_TYPE));
+        try (var kept = Files.list(folder)) {
+            assertEquals(2, kept.filter(path -> path.getFileName().toString().startsWith("balances.json.corrupt")).count(),
+                    "both broken copies must stay on disk");
+        }
     }
 }

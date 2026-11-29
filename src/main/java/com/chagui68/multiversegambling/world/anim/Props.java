@@ -1,8 +1,14 @@
 package com.chagui68.multiversegambling.world.anim;
 
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -34,7 +40,71 @@ public final class Props {
      */
     public static final Display.Brightness FULL_BRIGHT = new Display.Brightness(15, 15);
 
+    /**
+     * Props spawned by this run of the plugin and still owned by their show, board or
+     * decoration. A tagged entity missing from here is a leftover (a crash, an older run, a
+     * show that lost track of it) and is removed wherever it turns up.
+     */
+    private static final Set<UUID> LIVE = ConcurrentHashMap.newKeySet();
+
     private Props() {
+    }
+
+    /**
+     * Makes an entity a prop of this run: never saved with its chunk, tagged, and known as
+     * ours. Call it while the entity is being spawned.
+     */
+    public static void mark(Entity entity) {
+        entity.setPersistent(false);
+        entity.addScoreboardTag(TAG);
+        LIVE.add(entity.getUniqueId());
+    }
+
+    /**
+     * Takes a prop down and forgets it.
+     */
+    public static void remove(Entity entity) {
+        if (entity == null) {
+            return;
+        }
+        LIVE.remove(entity.getUniqueId());
+        if (entity.isValid()) {
+            entity.remove();
+        }
+    }
+
+    /** True for a prop that nobody owns any more. */
+    public static boolean orphan(Entity entity) {
+        return isOrphan(entity.getScoreboardTags(), entity.getUniqueId(), LIVE);
+    }
+
+    static boolean isOrphan(Set<String> tags, UUID id, Set<UUID> live) {
+        return tags.contains(TAG) && !live.contains(id);
+    }
+
+    /**
+     * Removes the leftovers among those entities, getting anybody sitting on one off first.
+     *
+     * @return how many were removed
+     */
+    public static int sweep(Iterable<? extends Entity> entities) {
+        int removed = 0;
+        for (Entity entity : entities) {
+            if (entity.isValid() && orphan(entity)) {
+                entity.eject();
+                entity.remove();
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    /**
+     * Forgets the props whose entity no longer exists (its chunk went away), so the set of
+     * ours never grows without end.
+     */
+    public static void prune() {
+        LIVE.removeIf(id -> Bukkit.getEntity(id) == null);
     }
 
     /**

@@ -39,6 +39,9 @@ apostarlo todo, y los paneles de juego tienen retirarse, plantarse, doblar o dis
 |---|---|
 | `/mvgam verify` | Muestra el hash del secreto actual, el secreto anterior y tu semilla |
 | `/mvgam verify <texto>` | Cambia tu semilla de cliente a ese texto |
+| `/mvgam verify history` | Tus últimas tiradas con nonce, semilla y hash del secreto, y los secretos ya revelados |
+| `/mvgam verify history house` | Lo mismo para las tiradas de la casa (rondas en grupo) |
+| `/mvgam verify rotate` | Revela ya el secreto actual y empieza uno nuevo (admin) |
 
 La explicación completa está en [Azar verificable](Justicia-es).
 
@@ -68,7 +71,8 @@ La explicación completa está en [Azar verificable](Justicia-es).
 | `/mvgam give <jugador> <cantidad>` | Añade saldo |
 | `/mvgam take <jugador> <cantidad>` | Quita saldo |
 | `/mvgam set <jugador> <cantidad>` | Fija el saldo a un valor exacto |
-| `/mvgam cancel <jugador>` | Cierra la partida de alguien y devuelve su dinero |
+| `/mvgam cancel <jugador>` | Cierra la partida en solitario de alguien y devuelve su dinero |
+| `/mvgam cancel game <id>` | Anula la ronda en curso de un juego en grupo o de la mesa de póker y devuelve el dinero a todos |
 
 Las cantidades aceptan coma o punto: `1000`, `1000.50`, `1000,50`.
 
@@ -86,6 +90,9 @@ cada comando se escribe de una sola forma:
 | `/mvgam top wagered` | Ranking por volumen |
 | `/mvgam top prize` | Ranking por mayor premio |
 | `/mvgam verify <texto>` | Fija tu semilla de cliente a ese texto |
+| `/mvgam verify history [house]` | Lista las últimas tiradas |
+| `/mvgam verify rotate` | Rota el secreto (admin) |
+| `/mvgam cancel game <id>` | Anula una ronda de mesa (admin) |
 | `/mvgam language es` / `<codigo>` / `reset` | Elige idioma, o vuelve a automático |
 | `/mvgam world build` | Reconstruye el mundo casino (admin) |
 | `/mvgam world info` | Informa de qué le falta al mundo casino (admin) |

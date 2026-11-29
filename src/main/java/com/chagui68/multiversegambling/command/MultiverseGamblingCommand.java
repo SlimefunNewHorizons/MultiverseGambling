@@ -2,6 +2,7 @@ package com.chagui68.multiversegambling.command;
 
 import com.chagui68.multiversegambling.MultiverseGamblingPlugin;
 import com.chagui68.multiversegambling.config.Messages;
+import com.chagui68.multiversegambling.fair.FairnessService;
 import com.chagui68.multiversegambling.game.Game;
 import com.chagui68.multiversegambling.game.GameCategory;
 import com.chagui68.multiversegambling.i18n.Language;
@@ -175,24 +176,26 @@ public final class MultiverseGamblingCommand implements CommandExecutor, TabComp
             filter = args[1].toLowerCase(Locale.ROOT).startsWith("g") ? GameCategory.GROUP
                     : (args[1].toLowerCase(Locale.ROOT).startsWith("s") ? GameCategory.SOLO : null);
         }
-        plugin.messages().sendRaw(sender, "&8&m        &r &6MultiverseGambling catalogue &8&m        ");
+        Messages messages = plugin.messages();
+        messages.sendRaw(sender, messages.forSender(sender, "command.games.header"));
         for (GameCategory category : GameCategory.values()) {
             if (filter != null && category != filter) {
                 continue;
             }
-            plugin.messages().sendRaw(sender, "&6" + plugin.messages().forSenderOr(sender,
+            messages.sendRaw(sender, "&6" + messages.forSenderOr(sender,
                     "gui.category." + category.key() + ".name", category.label())
-                    + " &7- " + plugin.messages().forSenderOr(sender,
+                    + " &7- " + messages.forSenderOr(sender,
                     "gui.category." + category.key() + ".description", category.description()));
             for (Game game : plugin.games().byCategory(category)) {
-                String state = game.enabled() ? "&a●" : "&c●";
-                plugin.messages().sendRaw(sender, "  " + state + " &f"
-                        + plugin.messages().gameName(sender, game.id(), game.name())
-                        + " &7(" + game.id() + ") &8- &7" + plugin.economy().shortFormat(game.minBet())
-                        + " to " + plugin.economy().shortFormat(game.maxBet()));
+                messages.sendRaw(sender, messages.forSender(sender, "command.games.line",
+                        "state", game.enabled() ? "&a●" : "&c●",
+                        "game", messages.gameName(sender, game.id(), game.name()),
+                        "id", game.id(),
+                        "min", plugin.economy().shortFormat(game.minBet()),
+                        "max", plugin.economy().shortFormat(game.maxBet())));
             }
         }
-        plugin.messages().send(sender, "command.play-help");
+        messages.send(sender, "command.play-help");
         return true;
     }
 
@@ -304,29 +307,43 @@ public final class MultiverseGamblingCommand implements CommandExecutor, TabComp
         });
     }
 
+    /**
+     * Statistics of the sender, or of any player who has played in the casino, online or
+     * not. A name that never played is refused instead of showing an empty sheet.
+     */
     private boolean stats(CommandSender sender, String[] args) {
-        Player target = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
-        Player player = target;
-        if (player == null && sender instanceof Player self) {
-            player = self;
-        }
-        if (player == null) {
-            plugin.messages().send(sender, "command.unknown-player",
-                    "player", args.length > 1 ? args[1] : "-");
+        UUID targetId;
+        String targetName;
+        if (args.length > 1) {
+            Player online = Bukkit.getPlayerExact(args[1]);
+            OfflinePlayer target = online != null ? online : Bukkit.getOfflinePlayerIfCached(args[1]);
+            if (target == null || plugin.stats().peek(target.getUniqueId()) == null) {
+                plugin.messages().send(sender, "command.no-stats", "player", args[1]);
+                return true;
+            }
+            targetId = target.getUniqueId();
+            targetName = target.getName() == null ? args[1] : target.getName();
+        } else if (sender instanceof Player self) {
+            targetId = self.getUniqueId();
+            targetName = self.getName();
+        } else {
+            plugin.messages().send(sender, "command.usage", "usage", "/mvgam stats <player>");
             return true;
         }
-        PlayerStats stats = plugin.stats().of(player.getUniqueId());
-        plugin.messages().sendRaw(sender, "&8&m        &r &6Stats for " + player.getName() + " &8&m        ");
-        plugin.messages().sendRaw(sender, "&7Games: &f" + stats.games
-                + " &8| &7Wins: &f" + stats.wins + " &8(" + Text.percent(stats.winRate()) + ")");
-        plugin.messages().sendRaw(sender, "&7Wagered: &f" + plugin.economy().format(stats.wagered)
-                + " &8| &7Returned: &f" + plugin.economy().format(stats.returned));
-        plugin.messages().sendRaw(sender, (stats.profit() >= 0 ? "&7Profit: &a" : "&7Profit: &c")
-                + plugin.economy().format(stats.profit())
-                + " &8| &7Actual RTP: &f" + Text.percent(stats.rtp()));
-        String favourite = plugin.messages().gameName(sender, stats.favouriteGame(), stats.favouriteGame());
-        plugin.messages().sendRaw(sender, "&7Biggest win: &f" + plugin.economy().format(stats.biggestWin)
-                + " &8| &7Favourite game: &f" + favourite);
+        PlayerStats stats = plugin.stats().of(targetId);
+        Messages messages = plugin.messages();
+        messages.sendRaw(sender, messages.forSender(sender, "command.stats.header", "player", targetName));
+        messages.sendRaw(sender, messages.forSender(sender, "command.stats.games",
+                "games", stats.games, "wins", stats.wins, "rate", Text.percent(stats.winRate())));
+        messages.sendRaw(sender, messages.forSender(sender, "command.stats.money",
+                "wagered", plugin.economy().format(stats.wagered),
+                "returned", plugin.economy().format(stats.returned)));
+        messages.sendRaw(sender, messages.forSender(sender, "command.stats.profit",
+                "profit", (stats.profit() >= 0 ? "&a" : "&c") + plugin.economy().format(stats.profit()),
+                "rtp", Text.percent(stats.rtp())));
+        String favourite = messages.gameName(sender, stats.favouriteGame(), stats.favouriteGame());
+        messages.sendRaw(sender, messages.forSender(sender, "command.stats.best",
+                "prize", plugin.economy().format(stats.biggestWin), "game", favourite));
         return true;
     }
 
@@ -335,15 +352,17 @@ public final class MultiverseGamblingCommand implements CommandExecutor, TabComp
             plugin.messages().send(sender, "general.no-permission");
             return true;
         }
-        String mode = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "profit";
+        String asked = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "profit";
+        String mode = "wagered".equals(asked) || "prize".equals(asked) ? asked : "profit";
         List<StatsStore.TopEntry> entries = switch (mode) {
             case "wagered" -> plugin.stats().topByWagered(10);
             case "prize" -> plugin.stats().topByBiggestWin(10);
             default -> plugin.stats().topByProfit(10);
         };
-        plugin.messages().sendRaw(sender, "&8&m        &r &6Ranking &7(" + mode + ") &8&m        ");
+        Messages messages = plugin.messages();
+        messages.sendRaw(sender, messages.forSender(sender, "command.top.header", "mode", mode));
         if (entries.isEmpty()) {
-            plugin.messages().sendRaw(sender, "&7No data yet.");
+            messages.sendRaw(sender, messages.forSender(sender, "command.top.empty"));
             return true;
         }
         int position = 1;
@@ -354,26 +373,81 @@ public final class MultiverseGamblingCommand implements CommandExecutor, TabComp
                 default -> entry.stats().profit();
             };
             String colour = position == 1 ? "&6" : (position <= 3 ? "&e" : "&7");
-            plugin.messages().sendRaw(sender, colour + position + ". &f" + entry.name()
-                    + " &8- &f" + plugin.economy().format(value));
+            messages.sendRaw(sender, messages.forSender(sender, "command.top.line", "colour", colour,
+                    "position", position, "player", entry.name(), "value", plugin.economy().format(value)));
             position++;
         }
         return true;
     }
 
+    /**
+     * {@code /mvgam verify [seed | history [house] | rotate]}: the audit block, a new client
+     * seed, the last rolls with their nonce, or (administrators) revealing the secret now.
+     */
     private boolean verify(CommandSender sender, String[] args) {
+        Messages messages = plugin.messages();
+        if (args.length > 1 && args[1].equalsIgnoreCase("rotate")) {
+            if (!sender.hasPermission("mvgam_admin")) {
+                messages.send(sender, "general.no-permission");
+                return true;
+            }
+            plugin.fair().rotateServerSeed();
+            FairnessService.Revealed old = plugin.fair().lastRevealed();
+            messages.send(sender, "fairness.rotated", "seed", old == null ? "-" : old.seed,
+                    "hash", plugin.fair().serverSeedHash());
+            return true;
+        }
+        if (args.length > 1 && args[1].equalsIgnoreCase("history")) {
+            return history(sender, args);
+        }
         if (args.length > 1 && sender instanceof Player player) {
             plugin.fair().setClientSeed(player, args[1]);
-            plugin.messages().send(player, "fairness.seed-changed",
+            messages.send(player, "fairness.seed-changed",
                     "seed", plugin.fair().clientSeed(player.getUniqueId()));
             return true;
         }
-        UUID id = sender instanceof Player player ? player.getUniqueId() : new UUID(0, 0);
-        plugin.messages().sendRaw(sender, "&8&m        &r &6Provably fair &8&m        ");
-        for (String line : plugin.fair().auditLines(id)) {
-            plugin.messages().sendRaw(sender, line);
+        UUID id = sender instanceof Player player ? player.getUniqueId() : FairnessService.HOUSE;
+        messages.sendRaw(sender, messages.forSender(sender, "fairness.header"));
+        for (String line : plugin.fair().auditLines(sender, id)) {
+            messages.sendRaw(sender, line);
         }
-        plugin.messages().send(sender, "fairness.explanation");
+        messages.send(sender, "fairness.explanation");
+        return true;
+    }
+
+    /**
+     * The last rolls of the player (or of the house with {@code house}) with everything
+     * needed to recompute them, and the secrets already revealed.
+     */
+    private boolean history(CommandSender sender, String[] args) {
+        boolean house = args.length > 2 && args[2].equalsIgnoreCase("house");
+        if (!house && !(sender instanceof Player)) {
+            plugin.messages().send(sender, "command.players-only");
+            return true;
+        }
+        UUID id = house ? FairnessService.HOUSE : ((Player) sender).getUniqueId();
+        Messages messages = plugin.messages();
+        messages.sendRaw(sender, messages.forSender(sender, "fairness.history.header"));
+        List<FairnessService.Roll> rolls = plugin.fair().history(id);
+        if (rolls.isEmpty()) {
+            messages.sendRaw(sender, messages.forSender(sender, "fairness.history.empty"));
+        }
+        for (FairnessService.Roll roll : rolls) {
+            messages.sendRaw(sender, messages.forSender(sender, "fairness.history.line",
+                    "nonce", roll.nonce, "time", FairnessService.time(roll.time),
+                    "roll", FairnessService.value(roll.value), "count", roll.count,
+                    "seed", roll.client, "hash", roll.hash.substring(0, 16)));
+        }
+        List<FairnessService.Revealed> revealed = plugin.fair().revealed();
+        if (!revealed.isEmpty()) {
+            messages.sendRaw(sender, messages.forSender(sender, "fairness.history.revealed"));
+            for (FairnessService.Revealed old : revealed.subList(0, Math.min(3, revealed.size()))) {
+                messages.sendRaw(sender, messages.forSender(sender, "fairness.history.revealed-line",
+                        "hash", old.hash.substring(0, 16), "seed", old.seed,
+                        "time", FairnessService.time(old.rotated)));
+            }
+        }
+        messages.send(sender, "fairness.history.hint");
         return true;
     }
 
@@ -520,16 +594,21 @@ public final class MultiverseGamblingCommand implements CommandExecutor, TabComp
     }
 
     private boolean info(CommandSender sender) {
-        plugin.messages().sendRaw(sender, "&8&m        &r &6MultiverseGambling &8&m        ");
-        plugin.messages().sendRaw(sender, "&7Economy: &f" + plugin.economy().provider().name());
-        plugin.messages().sendRaw(sender, "&7Games: &f" + plugin.games().all().size()
-                + " &7(" + plugin.games().enabled().size() + " active)");
-        plugin.messages().sendRaw(sender, "&7House edge: &f" + Text.percent(plugin.config().houseEdge()));
-        plugin.messages().sendRaw(sender, "&7Provably fair: &f"
-                + (plugin.fair().enabled() ? "enabled" : "disabled"));
-        plugin.messages().sendRaw(sender, "&7Current secret: &f" + plugin.fair().serverSeedHash());
-        plugin.messages().sendRaw(sender, "&7World: &f"
-                + (plugin.config().worldEnabled() ? plugin.config().worldName() : "disabled"));
+        Messages messages = plugin.messages();
+        String disabled = messages.forSender(sender, "command.info.disabled");
+        messages.sendRaw(sender, messages.forSender(sender, "command.info.header"));
+        messages.sendRaw(sender, messages.forSender(sender, "command.info.economy",
+                "provider", plugin.economy().provider().name()));
+        messages.sendRaw(sender, messages.forSender(sender, "command.info.games",
+                "games", plugin.games().all().size(), "active", plugin.games().enabled().size()));
+        messages.sendRaw(sender, messages.forSender(sender, "command.info.edge",
+                "edge", Text.percent(plugin.config().houseEdge())));
+        messages.sendRaw(sender, messages.forSender(sender, "command.info.fairness",
+                "state", plugin.fair().enabled() ? messages.forSender(sender, "command.info.enabled") : disabled));
+        messages.sendRaw(sender, messages.forSender(sender, "command.info.secret",
+                "hash", plugin.fair().serverSeedHash()));
+        messages.sendRaw(sender, messages.forSender(sender, "command.info.world",
+                "world", plugin.config().worldEnabled() ? plugin.config().worldName() : disabled));
         return true;
     }
 
@@ -560,24 +639,51 @@ public final class MultiverseGamblingCommand implements CommandExecutor, TabComp
             return true;
         }
         UUID id = target.getUniqueId();
-        switch (mode) {
+        String name = String.valueOf(target.getName());
+        boolean done = switch (mode) {
             case "give" -> plugin.economy().deposit(id, Math.abs(amount));
             case "take" -> plugin.economy().provider().withdraw(id, Math.abs(amount));
             default -> plugin.economy().set(id, Math.max(0, amount));
+        };
+        if (!done) {
+            plugin.messages().send(sender, "take".equals(mode) ? "command.not-enough-balance" : "command.balance-refused",
+                    "player", name, "amount", plugin.economy().format(Math.abs(amount)));
+            return true;
         }
         plugin.messages().send(sender, "command.balance-updated",
-                "player", String.valueOf(target.getName()),
+                "player", name,
                 "balance", plugin.economy().format(plugin.economy().balance(id)));
         return true;
     }
 
+    /**
+     * {@code /mvgam cancel <player>} closes a solo game and refunds it;
+     * {@code /mvgam cancel game <id>} voids the running round of a table and refunds
+     * everybody in it.
+     */
     private boolean cancel(CommandSender sender, String[] args) {
         if (!sender.hasPermission("mvgam_admin")) {
             plugin.messages().send(sender, "general.no-permission");
             return true;
         }
-        if (args.length < 2) {
-            plugin.messages().send(sender, "command.usage", "usage", "/mvgam cancel <player>");
+        if (args.length < 2 || (args[1].equalsIgnoreCase("game") && args.length < 3)) {
+            plugin.messages().send(sender, "command.usage", "usage",
+                    "/mvgam cancel <player> | /mvgam cancel game <id>");
+            return true;
+        }
+        if (args[1].equalsIgnoreCase("game")) {
+            Game game = plugin.games().byId(args[2]).orElse(null);
+            if (game == null) {
+                plugin.messages().send(sender, "command.unknown-game", "game", args[2]);
+                return true;
+            }
+            String name = plugin.messages().gameName(sender, game.id(), game.name());
+            if (game.solo()) {
+                plugin.messages().send(sender, "command.nothing-to-cancel", "game", name);
+                return true;
+            }
+            game.shutdown();
+            plugin.messages().send(sender, "command.game-cancelled", "game", name);
             return true;
         }
         Player target = Bukkit.getPlayerExact(args[1]);
@@ -603,7 +709,8 @@ public final class MultiverseGamblingCommand implements CommandExecutor, TabComp
                 case "play" -> filter(plugin.games().all().stream().map(Game::id).toList(), args[1]);
                 case "games" -> filter(List.of("solo", "group"), args[1]);
                 case "top" -> filter(List.of("profit", "wagered", "prize"), args[1]);
-                case "verify" -> filter(List.of("<seed>"), args[1]);
+                case "verify" -> filter(sender.hasPermission("mvgam_admin")
+                        ? List.of("<seed>", "history", "rotate") : List.of("<seed>", "history"), args[1]);
                 case "world" -> filter(List.of("build", "info"), args[1]);
                 case "language" -> filter(plugin.messages().locales(), args[1]);
                 case "help", "guia" -> {
@@ -613,7 +720,12 @@ public final class MultiverseGamblingCommand implements CommandExecutor, TabComp
                 }
                 case "wallet" -> sender instanceof Player p
                         ? filter(plugin.economy().wallets(p.getUniqueId()), args[1]) : List.of();
-                case "give", "take", "set", "cancel", "balance", "stats" -> filter(onlineNames(), args[1]);
+                case "give", "take", "set", "balance", "stats" -> filter(onlineNames(), args[1]);
+                case "cancel" -> {
+                    List<String> options = new ArrayList<>(onlineNames());
+                    options.add("game");
+                    yield filter(options, args[1]);
+                }
                 default -> List.of();
             };
         }
@@ -621,6 +733,12 @@ public final class MultiverseGamblingCommand implements CommandExecutor, TabComp
             Game game = plugin.games().byId(args[1]).orElse(null);
             boolean house = game != null && game.category() == GameCategory.GROUP && game.playableAgainstHouse();
             return house ? filter(List.of("house"), args[2]) : List.of();
+        }
+        if (args.length == 3 && "cancel".equalsIgnoreCase(args[0]) && "game".equalsIgnoreCase(args[1])) {
+            return filter(plugin.games().all().stream().filter(game -> !game.solo()).map(Game::id).toList(), args[2]);
+        }
+        if (args.length == 3 && "verify".equalsIgnoreCase(args[0]) && "history".equalsIgnoreCase(args[1])) {
+            return filter(List.of("house"), args[2]);
         }
         if (args.length == 3 && List.of("give", "take", "set").contains(args[0].toLowerCase(Locale.ROOT))) {
             return filter(List.of("100", "1000", "10000"), args[2]);

@@ -61,7 +61,7 @@ public abstract class AbstractSoloGame extends AbstractGame {
     @Override
     public final void open(Player player) {
         if (!enabled()) {
-            message(player, "games.disabled", "game", name());
+            message(player, "games.disabled", "game", displayName(player));
             return;
         }
         if (!player.hasPermission(permission())) {
@@ -139,8 +139,8 @@ public abstract class AbstractSoloGame extends AbstractGame {
     public void showResult(Player player, Wager wager, double payout) {
         if (wager instanceof ItemWager items) {
             String name = com.chagui68.multiversegambling.economy.ItemBank.nameOf(items.item());
-            if (items.paid() > 0) {
-                message(player, "items.won", "count", items.paid(), "item", name, "staked", items.count());
+            if (items.itemsPaid() > 0) {
+                message(player, "items.won", "count", items.itemsPaid(), "item", name, "staked", items.count());
             } else {
                 message(player, "items.lost", "count", items.count(), "item", name);
             }

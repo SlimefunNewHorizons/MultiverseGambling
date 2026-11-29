@@ -33,7 +33,16 @@ desactivados también pierden su arena en el siguiente `/mvgam world build`.
 /mvgam cancel <jugador>
 ```
 
-Cierra su partida y devuelve la apuesta. Necesita `mvgam_admin`.
+Cierra su partida y devuelve la apuesta. Necesita `mvgam_admin`. Una mesa entera atascada (una
+ronda en grupo o la mesa de póker) se anula con `/mvgam cancel game <id>`, que devuelve el dinero
+a todos.
+
+## "¿Dónde está mi apuesta?"
+
+Abre `plugins/MultiverseGambling/history/rounds-AAAA-MM-DD.jsonl` y busca el nombre o el UUID
+del jugador: cada ronda liquidada está ahí con su juego, apuesta, pago y resultado. Una apuesta
+aún abierta, o un pago que la economía rechazó, está en `bet-journal` y se devuelve cuando el
+jugador vuelve a entrar (o en menos de un minuto).
 
 ## El dinero no es mío, es del servidor
 
@@ -76,7 +85,7 @@ extensión) y ejecuta `/mvgam reload`.
 leen inglés. Los jugadores pueden elegir con `/mvgam language es`, o pon `language.default: es`
 para todo el servidor.
 
-## Ha cambiado el retorno de tragaperras, plinko, rasca o la ruleta
+## Ha cambiado el retorno de tragamonedas, plinko, rasca o la ruleta
 
 Es a propósito: la suite fija esos retornos. `mvn test` te dice exactamente qué tabla se salió de
 rango, para que corrijas pesos o pagos de forma deliberada.

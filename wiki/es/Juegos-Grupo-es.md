@@ -48,7 +48,8 @@ cada ronda, cada jugador recibe en el chat los botones **Jugar otra vez** y **Co
 - **Bote Común** y **Rifa** — la casa iguala tu apuesta (o compra tantos boletos como tú) y un
   único sorteo decide: ganas la mitad de las veces y la victoria paga **1.96x**.
 - **Bomba Caliente** — la bomba pasa entre tú y el crupier; quien la tenga cuando explote pierde.
-  Un juego parejo, pagado **1.96x**.
+  Un juego parejo, pagado **1.96x**. En su escenario el crupier es una persona a la que golpeas
+  y que viene a golpearte (ver más abajo).
 - **Tablero de Bombas** — tú y el crupier destapáis por turnos, tú primero; quien encuentre antes
   una bomba pierde. Es el revólver de la ruleta rusa con casillas en vez de recámaras, así que lo
   paga la misma tabla con pruebas.
@@ -62,6 +63,26 @@ cada ronda, cada jugador recibe en el chat los botones **Jugar otra vez** y **Co
 
 Los demás pueden entrar a la ronda normal: el duelo solo se ofrece mientras estás solo.
 
+
+## Bomba Caliente en su escenario
+
+Cuando la sala está reunida en el pabellón (`world.animations.teleport-players: true`), la
+ronda se juega a golpes:
+
+- Todos se colocan alrededor del podio. **Golpea a otro jugador para pasarle la bomba.** Los
+  golpes empujan pero no hacen daño. Quien la recibe la tiene medio segundo antes de poder
+  pasarla, así nadie la devuelve al instante.
+- El **escenario queda cerrado** toda la ronda, marcado con un anillo rojo: los jugadores de la
+  ronda no pueden salir y nadie más puede entrar andando ni teletransportándose. Quien estuviera
+  dentro sin jugar sale al empezar la ronda. Se abre de nuevo al terminar.
+- **Contra la casa** un crupier recorre el escenario. Cuando tiene la bomba espera un momento
+  (una tirada verificable, de medio segundo a dos), se acerca y te golpea; cuando la tienes tú,
+  golpéalo para devolvérsela. Anda algo más rápido que un jugador corriendo y rodea el podio en
+  vez de atravesarlo.
+
+Sin escenario (animaciones apagadas o jugadores sin reunir) la bomba salta sola de mano en mano,
+como antes.
+
 ## Jugador contra jugador significa sin ventaja de la casa
 
 Estos juegos mueven dinero entre jugadores, así que por defecto la casa no se queda **nada**
@@ -70,11 +91,15 @@ casino se lleve una comisión del bote, la rifa y el póker de dados.
 
 ## Rondas y bote
 
-- La ventana de apuestas dura `group.betting-seconds` (20 por defecto). El lobby anuncia la cuenta
-  atrás y después la ronda empieza sola.
+- La ventana de apuestas dura `group.betting-seconds` (20 por defecto). El lobby anuncia los
+  últimos `group.countdown` segundos y después la ronda empieza sola.
 - El dinero sale de los monederos **cuando apuestas**, no cuando empieza la ronda: la apuesta
   queda guardada en un `Pot` que mantiene un wager liquidable-una-sola-vez por jugador.
 - Una ronda necesita el mínimo de jugadores con apuesta; si no, se cancela y se devuelve todo.
+- Cada ronda cuenta en las estadísticas y el ranking, igual que un juego en solitario. Una ronda
+  devuelta o anulada no cuenta.
+- Un administrador puede anular una ronda atascada con `/mvgam cancel game <id>`: todos recuperan
+  su apuesta.
 - Si entras con una ronda en marcha, quedas apuntado a la siguiente y se te avisa.
 - **Desconectarse a mitad de ronda no devuelve tu dinero.** Tu apuesta sigue en el bote y
   cualquier otro la puede ganar, que es lo que hace inútil el rage quit. Irse **antes** de que

@@ -5,7 +5,8 @@ import com.chagui68.multiversegambling.fair.FairnessService;
 import com.chagui68.multiversegambling.game.AbstractGroupGame;
 import com.chagui68.multiversegambling.game.GameCategory;
 import com.chagui68.multiversegambling.game.GameMeta;
-
+import com.chagui68.multiversegambling.util.Text;
+import com.chagui68.multiversegambling.world.CasinoLayout;
 import com.chagui68.multiversegambling.world.anim.ArenaStage;
 import com.chagui68.multiversegambling.world.anim.BombShow;
 import java.util.ArrayList;
@@ -14,8 +15,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
 /**
@@ -25,8 +29,25 @@ import org.bukkit.entity.Player;
  * is holding it at that moment is out and their money feeds the pot, which goes to
  * the last one standing. The fuse is drawn with the provably fair generator, so
  * nobody can know in advance how long it will last.</p>
+ *
+ * <p>With the room gathered on its stage the bomb is passed by <b>hitting</b> another
+ * player: hits land but do no damage, and the stage is closed for the whole round, so
+ * nobody can run away with the bomb or walk in. Against the house a dealer walks the stage,
+ * comes to hit the player when it holds the bomb and has to be hit back. Without a stage
+ * (the text version) the bomb jumps by itself.</p>
  */
 public final class HotBombGame extends AbstractGroupGame {
+
+    public static final String ID = "hot-bomb";
+
+    /** Where the room stands round the podium when the round is played by hitting. */
+    private static final double RING = 6.0;
+    /** Ticks a new holder has to keep the bomb before passing it on. */
+    private static final int PASS_COOLDOWN = 10;
+    /** Blocks the dealer walks per tick: a little faster than a sprinting player. */
+    private static final double DEALER_SPEED = 0.32;
+    /** How close the dealer has to be to hit. */
+    private static final double DEALER_REACH = 1.8;
 
     private final Set<UUID> alive = new LinkedHashSet<>();
     private UUID holder;
@@ -34,11 +55,17 @@ public final class HotBombGame extends AbstractGroupGame {
     /** Length the fuse was drawn with, to draw the burning one in proportion. */
     private int fuseTotal = 1;
     private int passTicks;
+    /** Ticks since the bomb last changed hands. */
+    private int sinceLastPass;
+    /** Ticks the dealer waits with the bomb before going for the player. */
+    private int dealerWait;
     /** Bomb painted on the arena, when there is one. */
     private BombShow show;
+    /** The stage while the round is played by hitting, closed to everybody else. */
+    private ArenaStage stage;
 
     public HotBombGame(MultiverseGamblingPlugin plugin) {
-        super(plugin, GameMeta.builder("hot-bomb", "Hot Bomb", GameCategory.GROUP, Material.TNT)
+        super(plugin, GameMeta.builder(ID, "Hot Bomb", GameCategory.GROUP, Material.TNT)
                 .desc("&7The bomb passes from hand to hand.",
                         "&7Whoever is holding it when it blows is out.",
                         "&7The last one standing takes the pot.")
@@ -71,6 +98,7 @@ public final class HotBombGame extends AbstractGroupGame {
         holder = pickHolder(null);
         fuseTicks = rollFuse();
         passTicks = 20;
+        sinceLastPass = 0;
         broadcastRoundHeader();
         broadcastPlain("group.hot-bomb.pot-line",
                 "pot", plugin.economy().format(pot.total()), "players", alive.size());
@@ -81,12 +109,54 @@ public final class HotBombGame extends AbstractGroupGame {
         soundAll(Sound.ENTITY_TNT_PRIMED, 0.8f, 1.0f);
 
         fuseTotal = Math.max(1, fuseTicks);
-        ArenaStage stage = gatherArena();
-        if (stage != null) {
-            show = new BombShow(plugin, stage, Math.max(40, (int) (plugin.config().hotBombMaxSeconds() * 20)));
+        boolean gathered = plugin.config().worldAnimationsTeleport();
+        ArenaStage arena = gathered ? gatherArena(HotBombGame::ringSpot) : gatherArena();
+        if (arena != null) {
+            show = new BombShow(plugin, arena, Math.max(40, (int) (plugin.config().hotBombMaxSeconds() * 20)));
             show.start();
-            show.holder(online(holder), playerName(holder));
+            if (gathered) {
+                lock(arena);
+            }
+            show.holder(holderEntity(holder), playerName(holder));
         }
+        if (isHouse(holder)) {
+            dealerWait = rollDealerWait();
+        }
+    }
+
+    /**
+     * Closes the stage: the room plays by hitting, nobody else stands on it, and the house
+     * of a duel comes in as a dealer.
+     */
+    private void lock(ArenaStage arena) {
+        stage = arena;
+        show.lockRing(CasinoLayout.STAGE_RADIUS);
+        // Whoever was standing on the stage without playing is moved out of the way.
+        for (Player player : arena.nearbyPlayers(CasinoLayout.STAGE_RADIUS + 1)) {
+            if (!pot.contains(player.getUniqueId()) && insideStage(player.getLocation())) {
+                player.teleport(arena.watcher(CasinoLayout.STAGE_RADIUS + 3));
+                message(player, "group.hot-bomb.locked-out");
+            }
+        }
+        if (houseDuelActive()) {
+            Location home = ringSpot(arena, 1, 2);
+            show.spawnDealer(home, Text.c("&6" + houseName()),
+                    Text.c(plugin.messages().get("group.hot-bomb.dealer-title")));
+        }
+        broadcastPlain(houseDuelActive() ? "group.hot-bomb.hit-hint-house" : "group.hot-bomb.hit-hint");
+    }
+
+    /**
+     * One of {@code total} places round the podium, facing it.
+     */
+    private static Location ringSpot(ArenaStage stage, int index, int total) {
+        double angle = Math.PI / 4 + 2 * Math.PI * index / Math.max(1, total);
+        double x = Math.sin(angle) * RING;
+        double z = Math.cos(angle) * RING;
+        Location spot = stage.local(x, 0, z);
+        spot.setYaw(stage.frame().lookYaw(x, z, 0, 0));
+        spot.setPitch(0.0f);
+        return spot;
     }
 
     private int rollFuse() {
@@ -94,6 +164,14 @@ public final class HotBombGame extends AbstractGroupGame {
         double max = plugin.config().hotBombMaxSeconds();
         double seconds = min + plugin.fair().roll(FairnessService.HOUSE) * (max - min);
         return Math.max(20, (int) (seconds * 20));
+    }
+
+    /**
+     * How long the dealer keeps the bomb before going for the player, drawn like any other
+     * roll of the house so it can be audited: half a second to two seconds.
+     */
+    private int rollDealerWait() {
+        return 10 + (int) (plugin.fair().roll(FairnessService.HOUSE) * 30);
     }
 
     private UUID pickHolder(UUID except) {
@@ -110,34 +188,30 @@ public final class HotBombGame extends AbstractGroupGame {
         return candidates.get(plugin.fair().rollInt(FairnessService.HOUSE, candidates.size()));
     }
 
+    /** What the small bomb floats over: the player, or the dealer for the house. */
+    private LivingEntity holderEntity(UUID id) {
+        if (isHouse(id)) {
+            return show == null ? null : show.dealer();
+        }
+        return online(id);
+    }
+
     @Override
     protected void tickRound() {
         timer++;
+        sinceLastPass++;
         if (alive.size() <= 1) {
             settle();
             return;
         }
 
-        passTicks--;
-        if (passTicks <= 0) {
-            passTicks = Math.max(8, 20 - timer / 100);
-            UUID next = pickHolder(holder);
-            if (!next.equals(holder)) {
-                UUID previous = holder;
-                holder = next;
-                if (show != null) {
-                    show.holder(online(holder), playerName(holder));
-                }
-                Player previousPlayer = online(previous);
-                if (previousPlayer != null) {
-                    previousPlayer.sendMessage(plugin.messages().componentPlainFor(previousPlayer,
-                            "group.hot-bomb.passed", "player", playerName(holder)));
-                }
-                Player target = online(holder);
-                if (target != null) {
-                    target.playSound(target.getLocation(), Sound.ENTITY_TNT_PRIMED, 0.9f, 1.4f);
-                    showTitle(target, "group.hot-bomb.you-have-it", "group.hot-bomb.pass-quick");
-                }
+        if (stage != null) {
+            tickDealer();
+        } else {
+            passTicks--;
+            if (passTicks <= 0) {
+                passTicks = Math.max(8, 20 - timer / 100);
+                passTo(pickHolder(holder));
             }
         }
 
@@ -149,7 +223,7 @@ public final class HotBombGame extends AbstractGroupGame {
             Player current = online(holder);
             if (current != null) {
                 // Only the holder sees the constant reminder that they are carrying it.
-                actionBarKey(current, "group.hot-bomb.carrying",
+                actionBarKey(current, stage != null ? "group.hot-bomb.carrying-hit" : "group.hot-bomb.carrying",
                         "pot", plugin.economy().format(pot.total()));
             }
         }
@@ -160,6 +234,82 @@ public final class HotBombGame extends AbstractGroupGame {
             } else {
                 fuseTicks = 4;
             }
+        }
+    }
+
+    /**
+     * The dealer of a duel: with the bomb it waits a moment, then walks up to the player and
+     * hits them; without it, it goes back to its place and waits to be hit.
+     */
+    private void tickDealer() {
+        if (!houseDuelActive() || show == null || show.dealer() == null) {
+            return;
+        }
+        Player player = online(houseDuelPlayer());
+        if (player == null) {
+            return;
+        }
+        if (!isHouse(holder)) {
+            show.walkDealer(ringSpot(stage, 1, 2), DEALER_SPEED * 0.6, 0.3);
+            return;
+        }
+        if (dealerWait > 0) {
+            dealerWait--;
+            show.walkDealer(player.getLocation(), 0.0, 99);
+            return;
+        }
+        if (show.walkDealer(player.getLocation(), DEALER_SPEED, DEALER_REACH)) {
+            show.dealerHits(player);
+            passTo(houseDuelPlayer());
+        }
+    }
+
+    /**
+     * A hit on the stage: the holder hits another player of the round, or the dealer, and
+     * the bomb changes hands. Anything else is just a hit.
+     */
+    public void onHit(Player attacker, Entity victim) {
+        if (phase != Phase.IN_GAME || stage == null || !attacker.getUniqueId().equals(holder)
+                || sinceLastPass < PASS_COOLDOWN) {
+            return;
+        }
+        UUID target = null;
+        if (victim instanceof Player hit && alive.contains(hit.getUniqueId())) {
+            target = hit.getUniqueId();
+        } else if (show != null && show.dealer() != null && show.dealer().equals(victim)
+                && alive.contains(FairnessService.HOUSE)) {
+            target = FairnessService.HOUSE;
+            show.dealerHurt();
+        }
+        if (target != null && !target.equals(holder)) {
+            passTo(target);
+        }
+    }
+
+    /** The bomb goes to somebody else, with the throw, the sound and the warning. */
+    private void passTo(UUID next) {
+        if (next == null || next.equals(holder)) {
+            return;
+        }
+        UUID previous = holder;
+        holder = next;
+        sinceLastPass = 0;
+        if (isHouse(next)) {
+            dealerWait = rollDealerWait();
+        }
+        if (show != null) {
+            show.holder(holderEntity(holder), playerName(holder));
+        }
+        Player previousPlayer = online(previous);
+        if (previousPlayer != null) {
+            previousPlayer.sendMessage(plugin.messages().componentPlainFor(previousPlayer,
+                    "group.hot-bomb.passed", "player", playerName(holder)));
+        }
+        Player target = online(holder);
+        if (target != null) {
+            target.playSound(target.getLocation(), Sound.ENTITY_TNT_PRIMED, 0.9f, 1.4f);
+            showTitle(target, "group.hot-bomb.you-have-it",
+                    stage != null ? "group.hot-bomb.hit-quick" : "group.hot-bomb.pass-quick");
         }
     }
 
@@ -186,8 +336,12 @@ public final class HotBombGame extends AbstractGroupGame {
             return;
         }
         holder = pickHolder(victim);
+        sinceLastPass = 0;
+        if (isHouse(holder)) {
+            dealerWait = rollDealerWait();
+        }
         if (show != null) {
-            show.holder(online(holder), playerName(holder));
+            show.holder(holderEntity(holder), playerName(holder));
         }
         fuseTicks = rollFuse();
         fuseTotal = Math.max(1, fuseTicks);
@@ -225,8 +379,12 @@ public final class HotBombGame extends AbstractGroupGame {
         alive.remove(playerId);
         if (playerId.equals(holder) && !alive.isEmpty()) {
             holder = pickHolder(playerId);
+            sinceLastPass = 0;
+            if (isHouse(holder)) {
+                dealerWait = rollDealerWait();
+            }
             if (show != null) {
-                show.holder(online(holder), playerName(holder));
+                show.holder(holderEntity(holder), playerName(holder));
             }
         }
     }
@@ -234,13 +392,40 @@ public final class HotBombGame extends AbstractGroupGame {
     @Override
     protected void onRoundEnd() {
         if (show != null) {
+            show.lockRing(-1);
             show.settle();
             show = null;
         }
+        stage = null;
         alive.clear();
         holder = null;
         fuseTicks = 0;
         fuseTotal = 1;
         passTicks = 0;
+        sinceLastPass = 0;
+        dealerWait = 0;
+    }
+
+    // ------------------------------------------------------------- closed stage
+
+    /** True while a round is played on the stage and the stage is closed. */
+    public boolean stageClosed() {
+        return stage != null && phase == Phase.IN_GAME;
+    }
+
+    /** True for a player of the running round on a closed stage: their hits do no damage. */
+    public boolean playsOnStage(UUID playerId) {
+        return stageClosed() && pot.contains(playerId);
+    }
+
+    /** True for a spot on the closed stage. */
+    public boolean insideStage(Location location) {
+        if (stage == null || location.getWorld() != stage.world()) {
+            return false;
+        }
+        Location middle = stage.center();
+        double dx = location.getX() - middle.getX();
+        double dz = location.getZ() - middle.getZ();
+        return dx * dx + dz * dz <= (double) CasinoLayout.STAGE_RADIUS * CasinoLayout.STAGE_RADIUS;
     }
 }

@@ -241,7 +241,7 @@ public final class SlotsGame extends AbstractSoloGame {
             return;
         }
         if (!enabled()) {
-            message(player, "games.disabled", "game", name());
+            message(player, "games.disabled", "game", displayName(player));
             return;
         }
         if (!player.hasPermission(permission())) {

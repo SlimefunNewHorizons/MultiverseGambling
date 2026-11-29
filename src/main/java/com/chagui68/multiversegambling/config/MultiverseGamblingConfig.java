@@ -424,7 +424,13 @@ public final class MultiverseGamblingConfig {
         return cfg.getBoolean("fairness.provably-fair", true);
     }
 
+    /** Hours a server secret is used before it is revealed and replaced; 0 only rotates on restart. */
+    public int fairnessRotateHours() {
+        return ranged(cfg.getInt("fairness.rotate-every-hours", 24), 0, 24 * 30);
+    }
+
     public int statsSaveMinutes() {
         return ranged(cfg.getInt("data.save-every-minutes", 5), 1, 120);
     }
+
 }

@@ -118,7 +118,7 @@ public final class DuelGame extends AbstractGame {
             return;
         }
         if (!plugin.config().gameEnabled(id())) {
-            message(challenger, "games.disabled", "game", name());
+            message(challenger, "games.disabled", "game", displayName(challenger));
             return;
         }
         if (pending.containsKey(challenger.getUniqueId())
@@ -235,7 +235,7 @@ public final class DuelGame extends AbstractGame {
      */
     public void challengeHouse(Player player, double amount) {
         if (!plugin.config().gameEnabled(id())) {
-            message(player, "games.disabled", "game", name());
+            message(player, "games.disabled", "game", displayName(player));
             return;
         }
         if (pending.containsKey(player.getUniqueId())) {
@@ -381,6 +381,17 @@ public final class DuelGame extends AbstractGame {
         if (challenger != null) {
             message(challenger, "duel.challenge-declined", "player", target.getName());
         }
+    }
+
+    /**
+     * Challenges still waiting for an answer give the challenger's stake back.
+     */
+    @Override
+    public void shutdown() {
+        for (Challenge challenge : pending.values()) {
+            refund(challenge.wager);
+        }
+        pending.clear();
     }
 
     /**

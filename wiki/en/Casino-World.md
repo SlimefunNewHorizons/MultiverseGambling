@@ -15,7 +15,9 @@ clean and nothing has to be pasted by hand.
 
 By default a **flat, 500 × 500 block world** named `mvgam_casino`, with a world border
 centred on spawn and always at noon. No creature ever appears in it and only administrators
-(`mvgam_admin`) can break or place blocks; fire, explosions and decaying leaves cannot change it:
+(`mvgam_admin`) can break or place blocks; fire, explosions and decaying leaves cannot change it.
+It is also a **safe zone**: players take no damage and never get hungry there. The only hits
+that land are the ones of a hot bomb round on its stage, and they do no damage either:
 
 | Piece | Details |
 |---|---|
@@ -131,10 +133,36 @@ stay ordinary blocks.
 
 | Game | Board | Playing it |
 |---|---|---|
-| **Mines** | A 5x5 grid of tiles, a cashier and a red and a green block to choose the mine count | Click tiles to reveal them; the gold block cashes out |
+| **Mines** | A 5x5 chessboard of tiles in a frame of lights coloured by the risk, a blinking cashier and a red and a green block to choose the mine count | Click tiles to reveal them; the gold block cashes out |
 | **Towers** | One row of tiles per floor, the floors already climbed turning green | Click a tile of the lit floor; the gold block cashes out |
-| **Scratch card** | A 3x3 card | Three clicks scratch three tiles |
-| **Bomb board** (group) | The shared 9x4 board | The turn passes player to player and the current one is stood on the board |
+| **Scratch card** | A 3x3 card of silver foil in a frame of magenta lights | Three clicks scratch three tiles |
+| **Bomb board** (group) | The shared 9x4 board, its lights in the colour of the player in turn | The turn passes player to player and the current one is stood on the board |
+
+**How the boards look.** They are real blocks, repainted during the round and put back after
+it, with a small kit of effects on top:
+
+- **A frame of lights** runs round every board, bulbs chasing round it like a casino sign.
+  In Mines its colour is the risk of the next pick (green, yellow, orange, red) and it races
+  faster as the risk grows; in the scratch card it is magenta; on the bomb board it is the
+  colour of the player whose turn it is, turning red and racing in their last two seconds.
+- **Hidden tiles are a chessboard** of two shades, so every tile reads as its own button.
+  The scratch card is silver foil (iron and smooth stone).
+- **Tiles flip** through a couple of blocks before showing what they hide, with particles,
+  a sound and a line rising from them: what a safe mine pays (`x1.24`), the name of the
+  player who opened a bomb board tile.
+- **The endings are shows of their own.** A mine blows into a crater of magma and the other
+  mines go off one by one, the safe tiles nobody opened showing in dim green; cashing out
+  turns the path to gold from the cashier outwards. Scratching throws up dust with the sound
+  of a brush and leaves the symbol floating over its colour; at the end the rest of the card
+  is uncovered dimmed and the winning tiles flash. On the bomb board every safe tile takes the
+  colour of whoever opened it, a bomb sends a shock wave through the tiles round it, a red,
+  yellow and green light starts the round, and the winner's tiles turn to gold at the end.
+- **The menus match.** The Mines menu frames its tiles in the colour of the risk, shows a
+  ladder of what the next five tiles pay and numbers the emeralds in the order they were
+  found; the scratch card menu scratches in two strokes; the bomb board menu paints each tile
+  in the colour of its player.
+
+The effects never decide anything: the round is settled first and the board only shows it.
 
 The resting board is part of the world build. Every round puts its tiles back into the exact
 block data they had, so a board never keeps the leftovers of a finished game. The mine count,

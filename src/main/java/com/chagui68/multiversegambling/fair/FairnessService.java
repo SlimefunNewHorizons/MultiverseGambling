@@ -5,23 +5,33 @@ import com.chagui68.multiversegambling.engine.ProvablyFair;
 import com.chagui68.multiversegambling.util.JsonStore;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.reflect.TypeToken;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 
 import java.io.File;
-import java.lang.reflect.Type;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
  * Provably fair randomness of the casino.
  *
- * <p>A secret is generated when the server starts and its hash is published. Every roll
- * is derived from that secret plus the player seed and a counter. When the secret
- * rotates the previous one is revealed, and then anybody can recompute the rolls and
- * check that the house did not touch them.</p>
+ * <p>A secret is generated and only its hash is published. Every roll is derived from
+ * that secret plus the player seed and a counter (the nonce), and the last rolls of every
+ * player are kept with their nonce. When the secret rotates (every
+ * {@code fairness.rotate-every-hours}, with {@code /mvgam verify rotate} or on a restart)
+ * it is revealed, and then anybody can recompute their rolls and check that the house did
+ * not touch them.</p>
  */
 public final class FairnessService {
 
@@ -32,22 +42,57 @@ public final class FairnessService {
      */
     public static final UUID HOUSE = new UUID(0L, 0L);
 
-    private static final Type MAP_TYPE = new TypeToken<Map<String, String>>() {
-    }.getType();
+    /** Rolls kept per player for {@code /mvgam verify history}. */
+    private static final int HISTORY = 10;
+    /** Revealed secrets kept for players to look up. */
+    private static final int REVEALED = 10;
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss")
+            .withZone(ZoneId.systemDefault());
+
+    /** One roll of a player, enough to recompute it once the secret is revealed. */
+    public static final class Roll {
+        public long nonce;
+        public int count;
+        public String client;
+        public String hash;
+        public double value;
+        public long time;
+    }
+
+    /** A secret that is no longer in use, with the hash that was published for it. */
+    public static final class Revealed {
+        public String hash;
+        public String seed;
+        public long rotated;
+        public long rolls;
+    }
+
+    /** What fairness.json holds. */
+    private static final class State {
+        Map<String, String> clientSeeds = new HashMap<>();
+        String serverSeed;
+        long nonce;
+        long since;
+        List<Revealed> revealed = new ArrayList<>();
+        Map<String, List<Roll>> history = new HashMap<>();
+    }
 
     private final MultiverseGamblingPlugin plugin;
     private final File file;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
     private final Map<UUID, String> clientSeeds = new HashMap<>();
+    private final Map<UUID, LinkedList<Roll>> history = new HashMap<>();
+    private final LinkedList<Revealed> revealed = new LinkedList<>();
 
     private String serverSeed;
-    private String previousSeed;
     private long nonce;
+    private long since;
 
     public FairnessService(MultiverseGamblingPlugin plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "fairness.json");
         load();
+        // The secret of the last run is revealed now: its rolls can all be checked.
         rotateServerSeed();
     }
 
@@ -56,20 +101,47 @@ public final class FairnessService {
     }
 
     /**
-     * Generates a new secret and leaves the previous one available for auditing.
+     * Reveals the secret in use and starts a new one.
      */
     public void rotateServerSeed() {
-        previousSeed = serverSeed;
+        if (serverSeed != null) {
+            Revealed old = new Revealed();
+            old.hash = ProvablyFair.sha256(serverSeed);
+            old.seed = serverSeed;
+            old.rotated = System.currentTimeMillis();
+            old.rolls = nonce;
+            revealed.addFirst(old);
+            while (revealed.size() > REVEALED) {
+                revealed.removeLast();
+            }
+        }
         serverSeed = ProvablyFair.randomSeed();
         nonce = 0;
+        since = System.currentTimeMillis();
+        save();
+    }
+
+    /**
+     * Rotates when the secret has been in use for {@code fairness.rotate-every-hours}.
+     *
+     * @return true when it rotated
+     */
+    public boolean rotateIfDue() {
+        int hours = plugin.config().fairnessRotateHours();
+        if (hours <= 0 || System.currentTimeMillis() - since < hours * 3_600_000L) {
+            return false;
+        }
+        rotateServerSeed();
+        return true;
     }
 
     public String serverSeedHash() {
         return ProvablyFair.sha256(serverSeed);
     }
 
-    public String revealedSeed() {
-        return previousSeed;
+    /** The last secret revealed, or {@code null} when none has been yet. */
+    public Revealed lastRevealed() {
+        return revealed.peekFirst();
     }
 
     public String clientSeed(UUID playerId) {
@@ -97,7 +169,10 @@ public final class FairnessService {
         if (!enabled()) {
             return Math.random();
         }
-        return ProvablyFair.roll(serverSeed, clientSeed(playerId), nextNonce(), 0);
+        long used = nextNonce();
+        double value = ProvablyFair.roll(serverSeed, clientSeed(playerId), used, 0);
+        remember(playerId, used, 1, value);
+        return value;
     }
 
     public double[] rolls(UUID playerId, int count) {
@@ -108,54 +183,144 @@ public final class FairnessService {
             }
             return out;
         }
-        return ProvablyFair.rollMany(serverSeed, clientSeed(playerId), nextNonce(), count);
+        long used = nextNonce();
+        double[] out = ProvablyFair.rollMany(serverSeed, clientSeed(playerId), used, count);
+        remember(playerId, used, count, count > 0 ? out[0] : 0);
+        return out;
     }
 
     public int rollInt(UUID playerId, int bound) {
         if (!enabled()) {
             return java.util.concurrent.ThreadLocalRandom.current().nextInt(bound);
         }
-        return ProvablyFair.rollInt(serverSeed, clientSeed(playerId), nextNonce(), 0, bound);
+        long used = nextNonce();
+        int value = ProvablyFair.rollInt(serverSeed, clientSeed(playerId), used, 0, bound);
+        remember(playerId, used, 1, ProvablyFair.roll(serverSeed, clientSeed(playerId), used, 0));
+        return value;
+    }
+
+    private void remember(UUID playerId, long used, int count, double value) {
+        Roll roll = new Roll();
+        roll.nonce = used;
+        roll.count = count;
+        roll.client = clientSeed(playerId);
+        roll.hash = serverSeedHash();
+        roll.value = value;
+        roll.time = System.currentTimeMillis();
+        LinkedList<Roll> rolls = history.computeIfAbsent(playerId, id -> new LinkedList<>());
+        rolls.addFirst(roll);
+        while (rolls.size() > HISTORY) {
+            rolls.removeLast();
+        }
+    }
+
+    /** The last rolls of a player (or of the house), newest first. */
+    public List<Roll> history(UUID playerId) {
+        return new ArrayList<>(history.getOrDefault(playerId, new LinkedList<>()));
+    }
+
+    public List<Revealed> revealed() {
+        return new ArrayList<>(revealed);
     }
 
     /**
-     * Text ready for /mvgam verify.
+     * Audit block for /mvgam verify and the menu, in the language of the reader.
      */
-    public String[] auditLines(UUID playerId) {
-        String revealed = previousSeed == null ? null : ProvablyFair.sha256(previousSeed);
-        return new String[]{
-                "&7Current secret (hash): &f" + serverSeedHash(),
-                "&7Previous secret: &f" + (previousSeed == null ? "none yet" : previousSeed),
-                "&7Hash left by the previous secret: &f" + (revealed == null ? "-" : revealed),
-                "&7Your client seed: &f" + clientSeed(playerId),
-                "&7Rolls issued in this session: &f" + nonce,
-        };
+    public List<String> auditLines(CommandSender viewer, UUID playerId) {
+        var messages = plugin.messages();
+        List<String> lines = new ArrayList<>();
+        lines.add(messages.forSender(viewer, "fairness.audit.current", "hash", serverSeedHash()));
+        Revealed last = lastRevealed();
+        if (last == null) {
+            lines.add(messages.forSender(viewer, "fairness.audit.previous",
+                    "seed", messages.forSender(viewer, "fairness.audit.none")));
+        } else {
+            lines.add(messages.forSender(viewer, "fairness.audit.previous", "seed", last.seed));
+            lines.add(messages.forSender(viewer, "fairness.audit.previous-hash", "hash", last.hash));
+        }
+        lines.add(messages.forSender(viewer, "fairness.audit.client", "seed", clientSeed(playerId)));
+        lines.add(messages.forSender(viewer, "fairness.audit.nonce", "nonce", nonce));
+        return lines;
     }
 
+    /** Short time of a roll or a rotation, for the history lines. */
+    public static String time(long millis) {
+        return TIME.format(Instant.ofEpochMilli(millis));
+    }
+
+    // ------------------------------------------------------------------ storage
+
     private void load() {
-        Map<String, String> raw = JsonStore.read(plugin.getLogger(), file, gson, MAP_TYPE);
+        JsonObject raw = JsonStore.read(plugin.getLogger(), file, gson, JsonObject.class);
         if (raw == null) {
             return;
         }
-        raw.forEach((key, value) -> {
-            if (value == null) {
-                return;
-            }
-            try {
-                clientSeeds.put(UUID.fromString(key), value);
-            } catch (IllegalArgumentException ignored) {
-                // Corrupt entry: ignored without breaking the load.
-            }
-        });
+        if (!raw.has("clientSeeds")) {
+            // Older files were a plain uuid -> client seed map.
+            raw.entrySet().forEach(entry -> {
+                JsonElement value = entry.getValue();
+                if (value != null && value.isJsonPrimitive()) {
+                    putSeed(entry.getKey(), value.getAsString());
+                }
+            });
+            return;
+        }
+        State state = gson.fromJson(raw, State.class);
+        if (state.clientSeeds != null) {
+            state.clientSeeds.forEach(this::putSeed);
+        }
+        serverSeed = state.serverSeed;
+        nonce = state.nonce;
+        since = state.since;
+        if (state.revealed != null) {
+            revealed.addAll(state.revealed);
+        }
+        if (state.history != null) {
+            state.history.forEach((key, rolls) -> {
+                try {
+                    if (rolls != null) {
+                        history.put(UUID.fromString(key), new LinkedList<>(rolls));
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // Corrupt entry: ignored without breaking the load.
+                }
+            });
+        }
+    }
+
+    private void putSeed(String key, String value) {
+        if (value == null) {
+            return;
+        }
+        try {
+            clientSeeds.put(UUID.fromString(key), value);
+        } catch (IllegalArgumentException ignored) {
+            // Corrupt entry: ignored without breaking the load.
+        }
     }
 
     public void save() {
-        Map<String, String> raw = new HashMap<>();
-        clientSeeds.forEach((id, seed) -> raw.put(id.toString(), seed));
-        JsonStore.write(plugin.getLogger(), file, gson, MAP_TYPE, raw);
+        snapshot().run();
     }
 
     public void saveAsync() {
-        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, this::save);
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, snapshot());
+    }
+
+    /** Rendered on the main thread, the only one that rolls or changes the seeds. */
+    private Runnable snapshot() {
+        State state = new State();
+        clientSeeds.forEach((id, seed) -> state.clientSeeds.put(id.toString(), seed));
+        state.serverSeed = serverSeed;
+        state.nonce = nonce;
+        state.since = since;
+        state.revealed = new ArrayList<>(revealed);
+        history.forEach((id, rolls) -> state.history.put(id.toString(), new ArrayList<>(rolls)));
+        return JsonStore.prepare(plugin.getLogger(), file, gson.toJson(state));
+    }
+
+    /** Formats a roll value the way the history shows it. */
+    public static String value(double roll) {
+        return String.format(Locale.ROOT, "%.8f", roll);
     }
 }

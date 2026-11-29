@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="README.es.md">Español</a> · <a href="wiki/Home.md">Wiki</a>
+  <b>English</b> · <a href="README.es.md">Español</a> · <a href="wiki/en/Home.md">Wiki</a>
   <br/>
   <sub>A <b>Drakes Labs</b> project · created and maintained by <b>Chagui68</b></sub>
 </p>
@@ -84,7 +84,13 @@ those three failures are **impossible by construction** instead of avoided by ca
 
 2. **Every coin goes through `EconomyManager` and `Wager`.** A bet is taken out of the
    wallet when the game starts and wrapped in an object that **can be settled only once**.
-   Paying the same round twice stops being possible, not just unlikely.
+   Paying the same round twice stops being possible, not just unlikely. The stake is
+   written to a journal (`bet-journal`) once it leaves the wallet and erased once the
+   payout lands; a crash or a payout the economy refuses leaves it there as money owed,
+   retried on join, every minute and at startup. Every settled round, group rounds
+   included, is appended to `history/rounds-YYYY-MM-DD.jsonl`, and the data files are
+   written to a temporary file and swapped in one step, so a crash never leaves half a
+   wallet.
 
 3. **Randomness that decides money is always `FairnessService`.** The plain `Rng` is only
    used to paint animations. Anybody can recompute a roll afterwards.
@@ -156,7 +162,8 @@ nothing has to be pasted by hand and the playable world stays clean.
 
 By default it creates a **flat 500 × 500 block world** named `mvgam_casino` with a
 centred world border, always at noon, with no creatures and blocks only administrators can
-change, and lays out:
+change. It is a **safe zone**: nobody takes damage or gets hungry there (the hot bomb is the
+one place where hits land, and they do no damage). It lays out:
 
 - a **marble plaza** (radius 36) with a lit fountain, gold rings, grand lamps and flower
   planters, a giant golden coin spinning over the fountain and a welcome board at spawn;
@@ -202,7 +209,7 @@ its pavilion with display entities**, smoothly interpolated and fully lit:
 | **Dice poker** (group) | Five dice thrown on a felt table, settling one by one |
 | **Race** (group) | Real horses in dyed armour galloping on a stepped track |
 | **Russian roulette** (group) | A giant revolver whose cylinder spins and stops under the hammer before firing or clicking |
-| **Hot bomb** (group) | A throbbing TNT with a burning fuse and a small TNT over the head of whoever holds it |
+| **Hot bomb** (group) | A throbbing TNT with a burning fuse and a small TNT over the head of whoever holds it. The room stands on the stage and passes the bomb by **hitting** each other (no damage); the stage is closed with a red ring until the round ends, and against the house a dealer walks up and hits you |
 | **Coin flip** and **Duel** | A coin tossed from a pedestal, landing on its edge; the duel hangs the heads of both players beside it |
 | **Blackjack** and **High low** | A card table where the cards fly in from the shoe and turn over |
 
@@ -217,10 +224,36 @@ then on the tiles themselves are the input.
 
 | Game | Board | Playing it |
 |---|---|---|
-| **Mines** | A 5x5 grid of tiles, a cashier and two blocks to choose the number of mines | Click tiles to reveal them; the gold block cashes out |
+| **Mines** | A 5x5 chessboard of tiles in a frame of lights coloured by the risk, a blinking cashier and two blocks to choose the number of mines | Click tiles to reveal them; the gold block cashes out |
 | **Towers** | One row of tiles per floor, the floors already climbed turning green | Click a tile of the lit floor; the gold block cashes out |
-| **Scratch card** | A 3x3 card | Three clicks scratch three tiles |
-| **Bomb board** (group) | The shared 9x4 board | The turn passes player to player and the current one stands on the board |
+| **Scratch card** | A 3x3 card of silver foil in a frame of magenta lights | Three clicks scratch three tiles |
+| **Bomb board** (group) | The shared 9x4 board, its lights in the colour of the player in turn | The turn passes player to player and the current one stands on the board |
+
+**How the boards look.** They are real blocks, repainted during the round and put back after
+it, with a small kit of effects on top:
+
+- **A frame of lights** runs round every board, bulbs chasing round it like a casino sign.
+  In Mines its colour is the risk of the next pick (green, yellow, orange, red) and it races
+  faster as the risk grows; in the scratch card it is magenta; on the bomb board it is the
+  colour of the player whose turn it is, turning red and racing in their last two seconds.
+- **Hidden tiles are a chessboard** of two shades, so every tile reads as its own button.
+  The scratch card is silver foil (iron and smooth stone).
+- **Tiles flip** through a couple of blocks before showing what they hide, with particles,
+  a sound and a line rising from them: what a safe mine pays (`x1.24`), the name of the
+  player who opened a bomb board tile.
+- **The endings are shows of their own.** A mine blows into a crater of magma and the other
+  mines go off one by one, the safe tiles nobody opened showing in dim green; cashing out
+  turns the path to gold from the cashier outwards. Scratching throws up dust with the sound
+  of a brush and leaves the symbol floating over its colour; at the end the rest of the card
+  is uncovered dimmed and the winning tiles flash. On the bomb board every safe tile takes the
+  colour of whoever opened it, a bomb sends a shock wave through the tiles round it, a red,
+  yellow and green light starts the round, and the winner's tiles turn to gold at the end.
+- **The menus match.** The Mines menu frames its tiles in the colour of the risk, shows a
+  ladder of what the next five tiles pay and numbers the emeralds in the order they were
+  found; the scratch card menu scratches in two strokes; the bomb board menu paints each tile
+  in the colour of its player.
+
+The effects never decide anything: the round is settled first and the board only shows it.
 
 The boards are part of the world build. Every round puts its tiles back as they were, and
 the same `world.animations` switches drive them: with `enabled: false` the four games go
@@ -257,7 +290,7 @@ Notes worth knowing:
 - The floating names use the catalogue of the default language, so a Spanish server gets
   Spanish pavilion names.
 
-The full reference is in the [World](wiki/Casino-World.md) wiki page.
+The full reference is in the [World](wiki/en/Casino-World.md) wiki page.
 
 ---
 
@@ -382,7 +415,7 @@ language:
   follow-client: true  # a player who never picked follows their Minecraft client
 ```
 
-Details, including how to add a third language, are in the [Languages](wiki/Languages.md) wiki page.
+Details, including how to add a third language, are in the [Languages](wiki/en/Languages.md) wiki page.
 
 ---
 
@@ -417,7 +450,7 @@ empty.
 |---|---|---|---|
 | **Color Roulette** | `color-roulette` | Everybody bets red, black or green. Green is a single pocket, so it pays ~36x with the same edge as red. | 2-24 |
 | **Jackpot** | `jackpot` | Everybody puts money in and the tickets are proportional to what was staked. One winner takes it all. | 2-24 |
-| **Hot Bomb** | `hot-bomb` | The TNT passes from hand to hand with a drawn fuse. Whoever it catches is out and their money goes to the pot. | 2-12 |
+| **Hot Bomb** | `hot-bomb` | Hit somebody to pass them the TNT before the drawn fuse runs out. Whoever it catches is out and their money goes to the pot. | 2-12 |
 | **Bomb Board** | `bomb-board` | Shared board with hidden bombs; players take turns revealing tiles. The last one standing collects. | 2-12 |
 | **Russian Roulette** | `russian-roulette` | In turns, each player pulls the trigger with 1 bullet in 6 chambers. The survivor takes the pot. | 2-8 |
 | **Horse Race** | `race` | 8 horses with published odds. Backing the favourite pays little; the outsider pays a lot. | 2-24 |
@@ -466,10 +499,12 @@ On start the plugin generates a secret and **publishes its hash**:
 /mvgam verify
 ```
 
-Every roll is derived from `HMAC-SHA256(secret, playerSeed:nonce:cursor)`. When the secret
-rotates the previous one is revealed and anybody can recompute the rolls to check that the
-house did not touch them. The client seed is yours and can be changed with
-`/mvgam verify <text>`; mixing it with the server secret is what stops the server from
+Every roll is derived from `HMAC-SHA256(secret, playerSeed:nonce:cursor)`. The secret
+rotates every `fairness.rotate-every-hours` (24 by default), on every restart and with
+`/mvgam verify rotate` (admin); the old one is then **revealed** by `/mvgam verify`.
+`/mvgam verify history` lists your last rolls with their nonce, seed and secret hash, so you
+can recompute each one once its secret is out. The client seed is yours and can be changed
+with `/mvgam verify <text>`; mixing it with the server secret is what stops the server from
 choosing the result after seeing your bet.
 
 Rolls inside group games are attributed to the fixed casino identity (zero UUID), so a hot
@@ -488,14 +523,17 @@ bomb round or a horse race can be audited from start to finish.
 | `/mvgam action <action>` | Entry point for the **chat buttons** (shoot, horse 3, accept...) |
 | `/mvgam balance [player]` | Shows the balance |
 | `/mvgam wallet [modality]` | Lists your sBank wallets (one per modality) and switches the one you bet with |
-| `/mvgam stats [player]` | Statistics: games, real return, favourite game |
+| `/mvgam stats [player]` | Statistics: games, real return, favourite game. Works for any player who has played, online or not |
 | `/mvgam top [profit\|wagered\|prize]` | Server ranking |
 | `/mvgam verify [seed]` | Fairness audit and client seed change |
+| `/mvgam verify history [house]` | Your last rolls (or the house's) with everything needed to recompute them |
+| `/mvgam verify rotate` | Reveals the current secret and starts a new one (admin) |
 | `/mvgam world [build\|info]` | Teleports to the casino world, rebuilds it, or reports what it is missing |
 | `/mvgam language [code\|reset]` | Switches the language this player reads |
 | `/mvgam info` | Active economy, games and current secret |
 | `/mvgam give \| take \| set` | Balance administration |
-| `/mvgam cancel <player>` | Closes somebody's game and refunds their money |
+| `/mvgam cancel <player>` | Closes somebody's solo game and refunds their money |
+| `/mvgam cancel game <id>` | Voids the running round of a table game and refunds everybody in it |
 | `/mvgam reload` | Reloads config and messages without touching running games |
 
 The command is `/mvgam` and it has **no aliases**: each subcommand has exactly one spelling,
@@ -521,7 +559,7 @@ Everything lives in `plugins/MultiverseGambling/config.yml`, in English and comm
 economy (`provider`, `currency`, `format`, `starting-balance`), house edge and bet limits,
 fairness, the save interval, `language`, `world`, the shared `group` values and one entry
 per game with its own options. See the
-[Configuration](wiki/Configuration.md)
+[Configuration](wiki/en/Configuration.md)
 wiki page for every key, and read the header of the file before touching a prize table: the
 return of slots, plinko, scratch and the lucky wheel is pinned by tests, so run `mvn test`
 after changing weights or payouts.

@@ -47,7 +47,8 @@ chat (`/mvgam play <id> house`). Every duel carries the same house edge as the s
 - **Jackpot** and **Raffle** — the house matches your stake (or buys as many tickets as you)
   and a single draw decides: half of the time you win, and a win pays **1.96x**.
 - **Hot Bomb** — the bomb passes between you and the dealer; whoever holds it when it blows
-  loses. An even game, paid **1.96x**.
+  loses. An even game, paid **1.96x**. On its stage the dealer is a person you hit and who
+  comes to hit you (see below).
 - **Bomb Board** — you and the dealer reveal tiles in turns, you first; whoever finds a bomb
   first loses. It is the revolver of the russian roulette with tiles for chambers, so the same
   tested table prices it.
@@ -61,6 +62,25 @@ chat (`/mvgam play <id> house`). Every duel carries the same house edge as the s
 
 Everyone else can still join the normal round: the duel is only offered while you are alone.
 
+## Hot Bomb on its stage
+
+When the room is gathered in the pavilion (`world.animations.teleport-players: true`), the
+round is played with your fists:
+
+- Everybody stands round the podium. **Hit another player to pass them the bomb.** Hits land
+  with their knock-back but do no damage. A new holder keeps the bomb for half a second before
+  they can pass it on, so nobody bounces it straight back.
+- The **stage is closed** for the whole round, marked by a red ring: the players of the round
+  cannot leave it and nobody else can walk or teleport in. Whoever was standing on it without
+  playing is moved out when the round starts. It opens again when the round ends.
+- **Against the house** a dealer walks the stage. When it has the bomb it waits a moment (a
+  provably fair roll, half a second to two seconds), walks up to you and hits you; when you
+  have it, hit the dealer to pass it back. It walks a little faster than a sprinting player and
+  round the podium, never through it.
+
+Without a stage (animations off, or players not gathered) the bomb jumps from hand to hand by
+itself, as before.
+
 ## Player against player means no house edge
 
 These games move money between players, so by default the house keeps **nothing**
@@ -70,12 +90,16 @@ to take a cut of the jackpot, the raffle and dice poker.
 ## Rounds and the pot
 
 - The betting window lasts `group.betting-seconds` (20 by default). The lobby announces the
-  countdown, then the round starts on its own.
+  last `group.countdown` seconds, then the round starts on its own.
 - Money leaves the wallets **when you bet**, not when the round starts: the player's stake is
   held in a `Pot` that keeps one settled-once wager per player.
 - A round needs the minimum number of players with a bet; otherwise it is cancelled and
   everybody is refunded.
 - If you join while a round is in progress you are queued for the next one and told so.
+- Every round counts in the statistics and the ranking, like a solo game. A refunded or voided
+  round does not.
+- An administrator can void a stuck round with `/mvgam cancel game <id>`: everybody in it gets
+  their stake back.
 - **Disconnecting mid round does not return your money.** Your bet stays in the pot and any
   other player can win it, which is what makes rage quitting pointless. Leaving **before** the
   round starts refunds you in full.

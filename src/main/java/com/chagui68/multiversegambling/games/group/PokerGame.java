@@ -134,7 +134,7 @@ public final class PokerGame extends AbstractGame implements Ticking {
     @Override
     public void open(Player player) {
         if (!enabled()) {
-            message(player, "games.disabled", "game", name());
+            message(player, "games.disabled", "game", displayName(player));
             return;
         }
         if (!player.hasPermission(permission())) {
@@ -1164,6 +1164,13 @@ public final class PokerGame extends AbstractGame implements Ticking {
         }
         sitter.away = true;
         standUp(playerId, true);
+        // Still seated until the hand ends: off the chair now, because the server does not
+        // save a player who is riding an entity that is never saved.
+        if (sitters.get(playerId) == sitter && show != null) {
+            unmounting = true;
+            show.unmount(sitter.seat);
+            unmounting = false;
+        }
     }
 
     /**
@@ -1202,7 +1209,10 @@ public final class PokerGame extends AbstractGame implements Ticking {
             return false;
         }
         if (show != null) {
+            // Taking the old chairs down is not anybody standing up.
+            unmounting = true;
             show.cancel();
+            unmounting = false;
         }
         show = new PokerTableShow(plugin, stage);
         show.start();
@@ -1256,7 +1266,9 @@ public final class PokerGame extends AbstractGame implements Ticking {
         }
         quietTicks += 20;
         if (show != null && quietTicks >= 600) {
+            unmounting = true;
             show.cancel();
+            unmounting = false;
             show = null;
         }
     }

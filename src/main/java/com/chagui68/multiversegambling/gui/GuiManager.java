@@ -80,7 +80,7 @@ public final class GuiManager {
             return;
         }
         plugin.messages().sendRaw(player, plugin.messages().forSender(player, "gui.verify.title"));
-        for (String line : plugin.fair().auditLines(player.getUniqueId())) {
+        for (String line : plugin.fair().auditLines(player, player.getUniqueId())) {
             plugin.messages().sendRaw(player, line);
         }
         plugin.messages().sendRaw(player, "");

@@ -45,6 +45,8 @@ public abstract class AbstractGroupGame extends AbstractGame implements Ticking 
     protected Phase phase = Phase.WAITING;
     protected int timer;
     protected int round;
+    /** Ticks into the current second of the betting window: the clock runs every tick. */
+    private int secondTicks;
     /** True while the player alone in the room is playing the dealer. */
     private boolean houseDuel;
     private UUID houseDuelPlayer;
@@ -55,7 +57,16 @@ public abstract class AbstractGroupGame extends AbstractGame implements Ticking 
 
     protected AbstractGroupGame(MultiverseGamblingPlugin plugin, GameMeta meta) {
         super(plugin, meta);
-        this.pot = new Pot(plugin.economy());
+        this.pot = new Pot(plugin.economy(), meta.id(),
+                (playerId, staked, paid) -> plugin.stats().record(playerId, meta.id(), staked, paid));
+    }
+
+    /**
+     * The room is as big as the game allows and never bigger than {@code group.max-players}.
+     */
+    @Override
+    public int maxPlayers() {
+        return Math.min(meta().maxPlayers(), plugin.config().groupMaxPlayers());
     }
 
     // ------------------------------------------------------------------ entrada
@@ -63,7 +74,7 @@ public abstract class AbstractGroupGame extends AbstractGame implements Ticking 
     @Override
     public final void open(Player player) {
         if (!enabled()) {
-            message(player, "games.disabled", "game", name());
+            message(player, "games.disabled", "game", displayName(player));
             return;
         }
         if (!player.hasPermission(permission())) {
@@ -74,7 +85,7 @@ public abstract class AbstractGroupGame extends AbstractGame implements Ticking 
 
         if (phase == Phase.IN_GAME) {
             if (waiting.add(id)) {
-                message(player, "group.queued-next", "game", name());
+                message(player, "group.queued-next", "game", displayName(player));
             } else {
                 message(player, "group.already-queued");
             }
@@ -188,7 +199,7 @@ public abstract class AbstractGroupGame extends AbstractGame implements Ticking 
         waiting.remove(id);
         gone.remove(id);
         message(player, "group.bet-accepted",
-                "amount", plugin.economy().format(amount), "game", name());
+                "amount", plugin.economy().format(amount), "game", displayName(player));
         onBetPlaced(player, amount);
         broadcastLobby();
         // Waiting alone is the moment to offer the duel against the house, so nobody is
@@ -320,10 +331,8 @@ public abstract class AbstractGroupGame extends AbstractGame implements Ticking 
         } else if (outcome < 0) {
             pot.burn();
         }
-        // A draw is refunded by endRound, like any money left in the pot.
-        if (playerId != null && outcome != 0) {
-            plugin.stats().record(playerId, id(), stake, outcome > 0 ? stake * multiplier : 0);
-        }
+        // A draw is refunded by endRound, like any money left in the pot; the pot itself
+        // records a win or a loss in the statistics.
         if (player != null) {
             if (outcome > 0) {
                 message(player, "group.house-duel.won", "prize", plugin.economy().format(stake * multiplier),
@@ -375,10 +384,15 @@ public abstract class AbstractGroupGame extends AbstractGame implements Ticking 
                     broadcast("group.round-cancelled", "min", minPlayers());
                     return;
                 }
+                // The clock ticks 20 times a second and the window is counted in seconds.
+                if (++secondTicks < 20) {
+                    return;
+                }
+                secondTicks = 0;
                 timer--;
                 if (timer <= 0) {
                     beginRound();
-                } else if (timer <= 5) {
+                } else if (timer <= plugin.config().groupCountdownSeconds()) {
                     broadcast("group.countdown", "seconds", timer);
                     tickSound();
                 } else if (timer % 10 == 0) {
@@ -392,6 +406,7 @@ public abstract class AbstractGroupGame extends AbstractGame implements Ticking 
     private void startBettingWindow() {
         phase = Phase.BETTING;
         timer = plugin.config().groupBettingSeconds();
+        secondTicks = 0;
         broadcast("group.betting-open", "seconds", timer);
     }
 

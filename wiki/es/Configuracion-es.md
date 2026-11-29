@@ -35,6 +35,7 @@ menús y del catálogo, y el mundo casino se construye sin su arena.
 | Clave | Por defecto | Significado |
 |---|---|---|
 | `provably-fair` | `true` | Publica el hash del secreto y deja que cualquiera audite cada tirada. Muy recomendable dejarlo activo |
+| `rotate-every-hours` | `24` | Horas que se usa un secreto antes de revelarlo y cambiarlo. `0` solo rota al reiniciar o con `/mvgam verify rotate` |
 
 ## `data`
 
@@ -80,8 +81,8 @@ Compartido por los nueve juegos en grupo.
 | Clave | Por defecto | Significado |
 |---|---|---|
 | `betting-seconds` | `20` | Cuánto queda abierta la ventana de apuestas |
-| `max-players` | `24` | Límite de asientos por ronda |
-| `countdown` | `5` | Cuenta atrás antes de empezar la ronda |
+| `max-players` | `24` | Límite de asientos por ronda. Cada juego tiene además su propio límite; manda el menor |
+| `countdown` | `5` | Últimos segundos de la ventana de apuestas que se cuentan en voz alta |
 | `house-commission` | `0.0` | Lo que se queda la casa del bote, la rifa y el póker de dados |
 
 Por juego:
@@ -118,7 +119,7 @@ Un bloque por juego, todos con `enabled` y los límites de apuesta compartidos.
 
 ## Cambiar una tabla de premios
 
-El retorno de tragaperras, plinko, rasca y ruleta de la suerte está fijado por tests
+El retorno de tragamonedas, plinko, rasca y ruleta de la suerte está fijado por tests
 automáticos. Si cambias pesos, pagos, segmentos o filas, ejecuta la suite:
 
 ```bash

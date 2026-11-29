@@ -62,6 +62,16 @@ versión futura de sBank cambia su API el plugin avisa por consola y usa el sigu
 `economy.starting-balance` (1000 por defecto) y se abona la primera vez que se ve a un jugador,
 con su mensaje. Los saldos se guardan cada `data.save-every-minutes` minutos y al apagar.
 
+## Dinero que nunca se pierde
+
+- **Apuestas en juego.** Cada apuesta se anota en `bet-journal` al salir del monedero y se
+  borra cuando llega su pago. Tras un cierre inesperado, una expulsión o un pago rechazado,
+  la entrada queda ahí como dinero debido y se reintenta al entrar, cada minuto y al arrancar.
+- **Historial de rondas.** Cada ronda liquidada, también las de grupo, se añade a
+  `history/rounds-AAAA-MM-DD.jsonl` con el juego, la apuesta, el pago y el resultado.
+- **Archivos seguros.** Los archivos de datos se escriben en un `.tmp` y se cambian de un solo
+  paso, así que un cierre deja el archivo viejo o el nuevo, nunca la mitad de cada uno.
+
 Comandos de administración:
 
 ```

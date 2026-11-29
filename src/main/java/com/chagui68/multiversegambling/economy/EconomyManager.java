@@ -178,11 +178,9 @@ public final class EconomyManager {
     }
 
     public String format(double amount) {
-        String format = plugin.config().currencyFormat();
-        String formatted = Text.fill(format,
+        return Text.fill(plugin.config().currencyFormat(),
                 "amount", Text.number(amount),
-                "currency", amount == 1 ? plugin.config().currencyName() : plugin.config().currencyName());
-        return formatted;
+                "currency", plugin.config().currencyName());
     }
 
     /**

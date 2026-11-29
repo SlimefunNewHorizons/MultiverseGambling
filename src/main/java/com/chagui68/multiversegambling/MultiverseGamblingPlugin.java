@@ -121,6 +121,8 @@ public final class MultiverseGamblingPlugin extends JavaPlugin {
                 new com.chagui68.multiversegambling.listener.WorldProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(
                 new com.chagui68.multiversegambling.listener.TableListener(this), this);
+        getServer().getPluginManager().registerEvents(
+                new com.chagui68.multiversegambling.listener.HotBombListener(this), this);
 
         MultiverseGamblingCommand command = new MultiverseGamblingCommand(this);
         PluginCommand pluginCommand = getCommand("mvgam");
@@ -146,6 +148,18 @@ public final class MultiverseGamblingPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // Open menus are closed first: the item bet chest hands its items back and a menu
+        // holding a round settles it, while the player is still online to receive them.
+        for (org.bukkit.entity.Player player : getServer().getOnlinePlayers()) {
+            if (player.getOpenInventory().getTopInventory().getHolder()
+                    instanceof com.chagui68.multiversegambling.gui.Gui gui) {
+                try {
+                    gui.cancel();
+                } catch (RuntimeException error) {
+                    getLogger().log(Level.SEVERE, "Could not close the casino menu of " + player.getName(), error);
+                }
+            }
+        }
         if (games != null) {
             games.shutdownAll();
         }
@@ -234,9 +248,13 @@ public final class MultiverseGamblingPlugin extends JavaPlugin {
     private void scheduleAutosave() {
         long ticks = Math.max(1, config.statsSaveMinutes()) * 60L * 20L;
         autosave = getServer().getScheduler().runTaskTimer(this, () -> {
+            if (fair.rotateIfDue()) {
+                getLogger().info("Provably fair secret rotated; the old one is revealed by /mvgam verify.");
+            }
             stats.saveAsync();
             economy.saveAsync();
             fair.saveAsync();
+            com.chagui68.multiversegambling.world.anim.Props.prune();
         }, ticks, ticks);
     }
 

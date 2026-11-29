@@ -14,6 +14,7 @@ import com.chagui68.multiversegambling.util.Text;
 import com.chagui68.multiversegambling.world.anim.ArenaStage;
 import com.chagui68.multiversegambling.world.board.ArenaBoard;
 import com.chagui68.multiversegambling.world.board.BoardGrid;
+import com.chagui68.multiversegambling.world.board.BoardStyle;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,7 @@ import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 /**
  * Scratch card.
@@ -54,7 +56,7 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
 
     @Override
     public Material boardTile() {
-        return Material.WHITE_CONCRETE;
+        return Material.IRON_BLOCK;
     }
 
     @Override
@@ -88,7 +90,7 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
 
     private static Material iconOf(Face face) {
         return switch (face) {
-            case CHERRY -> Material.RED_DYE;
+            case CHERRY -> Material.SWEET_BERRIES;
             case LEMON -> Material.YELLOW_DYE;
             case BELL -> Material.BELL;
             case DIAMOND -> Material.DIAMOND;
@@ -107,7 +109,22 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
             case BELL -> Material.GOLD_BLOCK;
             case DIAMOND -> Material.DIAMOND_BLOCK;
             case SEVEN -> Material.EMERALD_BLOCK;
-            case CROWN -> Material.NETHERITE_BLOCK;
+            case CROWN -> Material.AMETHYST_BLOCK;
+        };
+    }
+
+    /**
+     * The same face, dimmed, for the tiles the player did not pick: the card is shown
+     * whole at the end, but what counted stands out.
+     */
+    static Material dimOf(Face face) {
+        return switch (face) {
+            case CHERRY -> Material.RED_TERRACOTTA;
+            case LEMON -> Material.YELLOW_TERRACOTTA;
+            case BELL -> Material.RAW_GOLD_BLOCK;
+            case DIAMOND -> Material.LIGHT_BLUE_TERRACOTTA;
+            case SEVEN -> Material.GREEN_TERRACOTTA;
+            case CROWN -> Material.PURPLE_TERRACOTTA;
         };
     }
 
@@ -118,7 +135,29 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
         return plugin.messages().forSenderOr(viewer, "panel.scratch.face." + face.id(), face.id());
     }
 
+    /**
+     * The picked tiles that make the prize: the three of a kind, or the pair.
+     */
+    static List<Integer> matching(List<Face> card, List<Integer> picked) {
+        List<Integer> out = new ArrayList<>();
+        for (int cell : picked) {
+            int same = 0;
+            for (int other : picked) {
+                if (card.get(other) == card.get(cell)) {
+                    same++;
+                }
+            }
+            if (same >= 2) {
+                out.add(cell);
+            }
+        }
+        return out;
+    }
+
     private final class ScratchGui extends Gui {
+
+        /** Ticks each step of the scratching lasts in the menu. */
+        private static final int SCRATCH_TICKS = 2;
 
         private final ScratchCardGame game;
         private final Wager wager;
@@ -127,6 +166,12 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
         /** Arena board the round is painted on, or null when it uses this menu. */
         private ScratchBoard board;
         private boolean resolved;
+        private double payout;
+        /** Clock of the menu animations. */
+        private int ticks;
+        /** Tick each tile started being scratched, by tile. */
+        private final java.util.Map<Integer, Integer> scratching = new java.util.HashMap<>();
+        private int endedAt = -1;
 
         ScratchGui(MultiverseGamblingPlugin plugin, Player player, ScratchCardGame game, Wager wager, List<Face> card) {
             super(plugin, player, 5, plugin.messages().forSender(player, "panel.scratch.title",
@@ -136,6 +181,10 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
             this.card = card;
         }
 
+        /**
+         * The card: silver foil to scratch, framed in magenta, gold when it wins and grey
+         * when it does not.
+         */
         @Override
         protected void render() {
             if (board != null) {
@@ -143,7 +192,14 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
                 return;
             }
             clearActions();
-            frame(Material.MAGENTA_STAINED_GLASS_PANE);
+            Material accent = Material.MAGENTA_STAINED_GLASS_PANE;
+            if (resolved && endedAt >= 0) {
+                boolean won = payout > wager.amount();
+                boolean blink = (ticks - endedAt) / 3 % 2 == 0 && ticks - endedAt < 24;
+                accent = won ? (blink ? Material.YELLOW_STAINED_GLASS_PANE : Material.MAGENTA_STAINED_GLASS_PANE)
+                        : payout > 0 ? Material.LIME_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE;
+            }
+            frame(accent);
 
             set(4, Items.of(Material.MAP)
                     .name(label(player(), "panel.scratch.card"))
@@ -156,18 +212,26 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
                     .glow(true)
                     .build());
 
+            List<Integer> winners = resolved ? matching(card, picked) : List.of();
             int[] slots = {11, 12, 13, 20, 21, 22, 29, 30, 31};
             for (int index = 0; index < ScratchCardTable.CELLS; index++) {
                 final int cell = index;
                 int slot = slots[cell];
                 boolean shown = picked.contains(cell) || resolved;
                 Face face = card.get(cell);
+                Integer started = scratching.get(cell);
+                int frame = started == null ? 99 : (ticks - started) / SCRATCH_TICKS;
                 if (!shown) {
-                    set(slot, Items.of(Material.GRAY_STAINED_GLASS_PANE)
+                    set(slot, Items.of(Material.IRON_BLOCK)
                             .name(label(player(), "panel.scratch.hidden"))
                             .lore(label(player(), "panel.scratch.click-reveal"))
                             .build(), e -> reveal(cell));
+                } else if (frame < 2) {
+                    // The foil comes off in two strokes before the symbol shows.
+                    set(slot, Items.of(frame == 0 ? Material.LIGHT_GRAY_CONCRETE_POWDER
+                            : Material.WHITE_CONCRETE_POWDER).name(" ").build());
                 } else {
+                    boolean winner = winners.contains(cell);
                     set(slot, Items.of(iconOf(face))
                             .name(game.faceName(player(), face))
                             .lore(picked.contains(cell)
@@ -175,7 +239,8 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
                                             : label(player(), "panel.scratch.not-picked"),
                                     label(player(), "panel.scratch.triple-pays",
                                             "multiplier", Text.multiplier(face.triple())))
-                            .glow(picked.contains(cell))
+                            .amount(winner ? winners.size() : 1)
+                            .glow(winner || (!resolved && picked.contains(cell)))
                             .build());
                 }
             }
@@ -200,7 +265,12 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
                 return;
             }
             picked.add(index);
+            scratching.put(index, ticks);
+            game.sound(player(), Sound.ITEM_BRUSH_BRUSHING_GENERIC, 0.9f, 1.0f);
             game.sound(player(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.1f + picked.size() * 0.25f);
+            if (board != null) {
+                board.scratched(index);
+            }
             if (picked.size() < ScratchCardTable.PICKS) {
                 refresh();
                 boardHint();
@@ -208,8 +278,12 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
             }
 
             resolved = true;
+            endedAt = ticks;
             List<Face> chosen = picked.stream().map(card::get).toList();
-            double payout = game.resolve(player(), wager, chosen);
+            payout = game.resolve(player(), wager, chosen);
+            if (board != null) {
+                board.finished(payout);
+            }
             render();
 
             game.announceResult(player(), payout > wager.amount(),
@@ -261,11 +335,23 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
             board.linger();
         }
 
-        /** Leaving the arena ends the round like closing the menu would. */
+        /**
+         * Leaving the arena ends the round like closing the menu would; in the menu, the
+         * clock drives the scratching and the flashing frame of the result.
+         */
         @Override
         protected void onTick() {
-            if (board != null && !resolved && board.abandoned(player())) {
-                close();
+            ticks++;
+            if (board != null) {
+                if (!resolved && board.abandoned(player())) {
+                    close();
+                }
+                return;
+            }
+            boolean moving = scratching.values().stream().anyMatch(start -> ticks - start <= SCRATCH_TICKS * 2)
+                    || (endedAt >= 0 && ticks - endedAt <= 26);
+            if (moving) {
+                render();
             }
         }
 
@@ -312,9 +398,11 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
     }
 
     /**
-     * The card painted on the arena: hidden tiles in grey and every scratch turning
-     * its block into the colour of the symbol underneath, so the whole card is read
-     * at a glance from the middle of the board.
+     * The card painted on the arena: silver foil tiles inside a frame of magenta lights.
+     * Scratching a tile throws up dust and sounds like a brush before the colour of its
+     * symbol shows, with the symbol itself floating and turning over it. At the end the
+     * rest of the card is uncovered dimmed, the winning tiles flash and the lights turn
+     * gold, green for a pair, or go dark.
      */
     private final class ScratchBoard extends ArenaBoard {
 
@@ -355,6 +443,7 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
 
         @Override
         protected void onOpen() {
+            marquee(Material.MAGENTA_CONCRETE, Material.PEARLESCENT_FROGLIGHT, 4);
             paint();
             gui.boardHint();
         }
@@ -364,15 +453,73 @@ public final class ScratchCardGame extends AbstractSoloGame implements BoardGame
             gui.close();
         }
 
+        /** The foil comes off: dust, a brush, and the symbol floating over the colour. */
+        void scratched(int cell) {
+            flip(cell, 3, Material.LIGHT_GRAY_CONCRETE_POWDER, Material.WHITE_CONCRETE_POWDER);
+            burst(cell, org.bukkit.Particle.WHITE_ASH, 30, 0.35, 0.02);
+            sound(cell, Sound.ITEM_BRUSH_BRUSHING_GENERIC, 1.0f, 1.0f);
+            Face face = gui.card.get(cell);
+            later(6, () -> icon(cell, new ItemStack(iconOf(face))));
+        }
+
         /**
-         * Paints the card: tiles still to scratch in grey, the rest with the symbol
-         * that came up, and the whole card once it is settled.
+         * The card is settled: the rest is uncovered dimmed, the tiles that pay flash and
+         * the lights show the result.
+         */
+        void finished(double payout) {
+            List<Integer> winners = matching(gui.card, gui.picked);
+            boolean won = payout > gui.wager.amount();
+            later(8, () -> {
+                for (int cell = 0; cell < ScratchCardTable.CELLS; cell++) {
+                    if (!gui.picked.contains(cell)) {
+                        int dimmed = cell;
+                        flip(dimmed, 2, Material.LIGHT_GRAY_CONCRETE_POWDER);
+                        paintCell(dimmed, dimOf(gui.card.get(dimmed)));
+                    }
+                }
+                if (winners.isEmpty()) {
+                    marquee(Material.GRAY_CONCRETE, Material.GRAY_CONCRETE, 0);
+                    return;
+                }
+                marquee(won ? Material.GOLD_BLOCK : Material.LIME_CONCRETE,
+                        won ? Material.OCHRE_FROGLIGHT : Material.VERDANT_FROGLIGHT, won ? 1 : 2);
+                for (int cell : winners) {
+                    Material face = blockOf(gui.card.get(cell));
+                    flip(cell, 3, Material.GLOWSTONE, face, Material.GLOWSTONE, face, Material.GLOWSTONE);
+                    paintCell(cell, face);
+                    burst(cell, won ? org.bukkit.Particle.TOTEM_OF_UNDYING : org.bukkit.Particle.HAPPY_VILLAGER,
+                            won ? 25 : 10, 0.4, won ? 0.25 : 0.0);
+                }
+                int centre = winners.get(0);
+                popText(centre, Text.c((won ? "&6&l+" : "&a+") + plugin.economy().format(payout)));
+                sound(centre, won ? Sound.ENTITY_FIREWORK_ROCKET_TWINKLE : Sound.BLOCK_NOTE_BLOCK_CHIME, 1.0f, 1.2f);
+            });
+        }
+
+        /**
+         * Paints the card: foil still to scratch, the rest with the symbol that came up,
+         * and the state of the card above it.
          */
         void paint() {
             for (int cell = 0; cell < ScratchCardTable.CELLS; cell++) {
-                boolean shown = gui.picked.contains(cell) || gui.resolved;
-                paintCell(cell, shown ? blockOf(gui.card.get(cell)) : Material.LIGHT_GRAY_CONCRETE);
+                boolean picked = gui.picked.contains(cell);
+                if (picked) {
+                    paintCell(cell, blockOf(gui.card.get(cell)));
+                } else if (!gui.resolved) {
+                    paintCell(cell, BoardStyle.checker(cell, grid().columns(), Material.IRON_BLOCK, Material.SMOOTH_STONE));
+                }
             }
+            Player viewer = gui.owner();
+            int left = ScratchCardTable.PICKS - gui.picked.size();
+            double top = 0;
+            for (Face face : Face.values()) {
+                top = Math.max(top, face.triple());
+            }
+            status(Text.c(plugin.messages().forSender(viewer, "board.scratch-status",
+                    "left", left,
+                    "dots", "&d" + "●".repeat(gui.picked.size()) + "&8" + "●".repeat(Math.max(0, left)),
+                    "top", Text.multiplier(top),
+                    "bet", plugin.economy().format(gui.wager.amount()))));
         }
     }
 }

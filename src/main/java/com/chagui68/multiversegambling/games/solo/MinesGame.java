@@ -13,6 +13,7 @@ import com.chagui68.multiversegambling.util.Text;
 import com.chagui68.multiversegambling.world.anim.ArenaStage;
 import com.chagui68.multiversegambling.world.board.ArenaBoard;
 import com.chagui68.multiversegambling.world.board.BoardGrid;
+import com.chagui68.multiversegambling.world.board.BoardStyle;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -24,6 +25,7 @@ import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 /**
  * Mines: reveal safe tiles to raise the multiplier.
@@ -98,6 +100,9 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
 
     private final class MinesGui extends Gui {
 
+        /** Ticks each step of a tile turning over lasts in the menu. */
+        private static final int FLIP_TICKS = 2;
+
         private final MinesGame game;
         private final Wager wager;
         private final Set<Integer> mines = new LinkedHashSet<>();
@@ -107,6 +112,15 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
         private int minesCount;
         private boolean placed;
         private boolean resolved;
+        /** Mine the player stepped on, or -1. */
+        private int hit = -1;
+        private boolean cashed;
+        /** Clock of the menu animations. */
+        private int ticks;
+        /** Tick each tile started turning over, by tile. */
+        private final java.util.Map<Integer, Integer> turning = new java.util.HashMap<>();
+        /** Tick the round ended, for the finale, or -1. */
+        private int endedAt = -1;
 
         MinesGui(MultiverseGamblingPlugin plugin, Player player, MinesGame game, Wager wager, int minesCount) {
             super(plugin, player, 6, plugin.messages().forSender(player, "panel.mines.title"));
@@ -121,6 +135,12 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
 
         private double multiplier() {
             return MinesTable.multiplier(tiles(), minesCount, revealed.size(), game.houseEdge());
+        }
+
+        /** Chance that the next tile is a mine. */
+        private double risk() {
+            int hidden = tiles() - revealed.size();
+            return hidden <= 0 ? 0 : minesCount / (double) hidden;
         }
 
         /**
@@ -152,6 +172,11 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
             return (index / 5) * 9 + 2 + (index % 5);
         }
 
+        /**
+         * The menu: the tiles in the middle, framed in the colour of the risk of the next
+         * pick; on the left the ladder of what the next tiles pay; on the right the bet and
+         * the mine counter; the cashier at the bottom.
+         */
         @Override
         protected void render() {
             if (board != null) {
@@ -159,9 +184,21 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                 return;
             }
             clearActions();
-            fill(Items.of(Material.BLACK_STAINED_GLASS_PANE).name(" ").build());
-            for (int slot : new int[]{0, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 47, 48, 50, 51, 52}) {
-                set(slot, Items.of(Material.GRAY_STAINED_GLASS_PANE).name(" ").build());
+            ItemStack dark = Items.of(Material.BLACK_STAINED_GLASS_PANE).name(" ").build();
+            fill(dark);
+            // The frame of the tiles: the risk of the next pick, red for a moment after a
+            // mine and gold after cashing out.
+            Material edge = BoardStyle.Risk.of(risk()).pane();
+            if (resolved && endedAt >= 0) {
+                boolean blink = (ticks - endedAt) / 3 % 2 == 0 && ticks - endedAt < 18;
+                edge = cashed ? (blink ? Material.YELLOW_STAINED_GLASS_PANE : Material.ORANGE_STAINED_GLASS_PANE)
+                        : (blink ? Material.RED_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE);
+            }
+            ItemStack edgeItem = Items.of(edge).name(label(player(), "panel.mines.risk",
+                    "chance", BoardStyle.Risk.of(risk()).colour() + Text.percent(risk()))).build();
+            for (int row = 0; row < 5; row++) {
+                set(row * 9 + 1, edgeItem);
+                set(row * 9 + 7, edgeItem);
             }
 
             boolean canRevealMore = revealed.size() < tiles() - minesCount;
@@ -170,7 +207,9 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                     : 0;
             double current = revealed.isEmpty() ? 0 : multiplier();
 
-            set(9, Items.of(Material.GOLD_INGOT)
+            ladder();
+
+            set(8, Items.of(Material.GOLD_INGOT)
                     .name(label(player(), "panel.common.bet",
                             "bet", plugin.economy().format(wager.amount())))
                     .lore(
@@ -183,6 +222,8 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                                     : label(player(), "panel.mines.nothing-revealed"),
                             label(player(), "panel.mines.next",
                                     "multiplier", Text.multiplier(next)),
+                            label(player(), "panel.mines.risk",
+                                    "chance", BoardStyle.Risk.of(risk()).colour() + Text.percent(risk())),
                             "",
                             placed
                                     ? label(player(), "panel.mines.placed", "count", mines.size())
@@ -190,38 +231,10 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                     .glow(true)
                     .build());
 
+            List<Integer> order = new ArrayList<>(revealed);
             for (int index = 0; index < tiles() && index < 25; index++) {
                 final int cell = index;
-                int slot = slotOf(index);
-                if (revealed.contains(index)) {
-                    set(slot, Items.of(Material.EMERALD)
-                            .name(label(player(), "panel.mines.safe"))
-                            .lore(label(player(), "panel.mines.safe-lore",
-                                    "multiplier", Text.multiplier(multiplier())))
-                            .build());
-                } else if (resolved && mines.contains(index)) {
-                    set(slot, Items.of(Material.TNT)
-                            .name(label(player(), "panel.mines.bomb"))
-                            .lore(label(player(), "panel.mines.bomb-lore"))
-                            .build());
-                } else if (revealed.isEmpty() && !placed && !resolved) {
-                    set(slot, Items.of(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
-                            .name(label(player(), "panel.mines.tile", "number", index + 1))
-                            .lore(label(player(), "panel.mines.click-reveal"),
-                                    label(player(), "panel.mines.reveal-pays",
-                                            "multiplier", Text.multiplier(next)))
-                            .build(), e -> reveal(cell));
-                } else if (resolved) {
-                    set(slot, Items.of(Material.GRAY_STAINED_GLASS_PANE)
-                            .name(label(player(), "panel.mines.closed")).build());
-                } else {
-                    set(slot, Items.of(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
-                            .name(label(player(), "panel.mines.tile", "number", index + 1))
-                            .lore(label(player(), "panel.mines.click-reveal"),
-                                    label(player(), "panel.mines.reveal-pays",
-                                            "multiplier", Text.multiplier(next)))
-                            .build(), e -> reveal(cell));
-                }
+                set(slotOf(index), tile(index, order, next), resolved || revealed.contains(index) ? null : e -> reveal(cell));
             }
 
             // Mine controls, only before the round starts.
@@ -241,7 +254,10 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
             }
 
             if (!resolved) {
-                set(49, Items.of(revealed.isEmpty() ? Material.CLOCK : Material.GOLD_BLOCK)
+                // The cashier grows with the prize: gold, then diamond past 2x.
+                Material cashier = revealed.isEmpty() ? Material.CLOCK
+                        : current >= 2.0 ? Material.DIAMOND_BLOCK : Material.GOLD_BLOCK;
+                set(49, Items.of(cashier)
                         .name(revealed.isEmpty()
                                 ? label(player(), "panel.mines.start")
                                 : label(player(), "panel.mines.cash-out",
@@ -259,6 +275,101 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                     .lore(resolved ? label(player(), "panel.mines.close-lore-done")
                             : label(player(), "panel.mines.close-lore-live"))
                     .build(), e -> close());
+        }
+
+        /**
+         * One tile of the menu as it looks right now, turning over included.
+         */
+        private ItemStack tile(int index, List<Integer> order, double next) {
+            Integer started = turning.get(index);
+            int frame = started == null ? 99 : (ticks - started) / FLIP_TICKS;
+            if (revealed.contains(index)) {
+                if (frame == 0) {
+                    return Items.of(Material.WHITE_STAINED_GLASS_PANE).name(" ").build();
+                }
+                if (frame == 1) {
+                    return Items.of(Material.LIME_CONCRETE).name(" ").build();
+                }
+                boolean gold = cashed && wave(order.indexOf(index));
+                // The amount is the order the tile was found in: the path reads at a glance.
+                return Items.of(gold ? Material.GOLD_INGOT : Material.EMERALD)
+                        .name(label(player(), "panel.mines.safe"))
+                        .lore(label(player(), "panel.mines.safe-lore",
+                                "multiplier", Text.multiplier(multiplier())))
+                        .amount(Math.max(1, Math.min(64, order.indexOf(index) + 1)))
+                        .glow(!resolved && order.indexOf(index) == order.size() - 1)
+                        .build();
+            }
+            if (index == hit) {
+                return Items.of(frame == 0 ? Material.WHITE_STAINED_GLASS_PANE : Material.FIRE_CHARGE)
+                        .name(label(player(), "panel.mines.bomb"))
+                        .lore(label(player(), "panel.mines.bomb-lore"))
+                        .glow(true)
+                        .build();
+            }
+            if (resolved && mines.contains(index) && chainShows(index)) {
+                return Items.of(Material.TNT)
+                        .name(label(player(), "panel.mines.bomb"))
+                        .lore(label(player(), "panel.mines.bomb-lore"))
+                        .build();
+            }
+            if (resolved && placed && !mines.contains(index) && chainDone()) {
+                // The tiles that were safe, shown dim once the mines are out.
+                return Items.of(Material.LIME_STAINED_GLASS_PANE)
+                        .name(label(player(), "panel.mines.safe")).build();
+            }
+            if (resolved) {
+                return Items.of(BoardStyle.checker(index, 5, Material.LIGHT_GRAY_CONCRETE, Material.LIGHT_GRAY_CONCRETE_POWDER))
+                        .name(label(player(), "panel.mines.closed")).build();
+            }
+            return Items.of(BoardStyle.checker(index, 5, Material.LIGHT_GRAY_CONCRETE, Material.LIGHT_GRAY_CONCRETE_POWDER))
+                    .name(label(player(), "panel.mines.tile", "number", index + 1))
+                    .lore(label(player(), "panel.mines.click-reveal"),
+                            label(player(), "panel.mines.reveal-pays",
+                                    "multiplier", Text.multiplier(next)))
+                    .build();
+        }
+
+        /** Mines shown so far by the chain that uncovers them after the round. */
+        private boolean chainShows(int index) {
+            List<Integer> chain = new ArrayList<>(mines);
+            chain.remove(Integer.valueOf(hit));
+            int shown = endedAt < 0 ? chain.size() : Math.max(0, (ticks - endedAt - 4) / 2 + 1);
+            return chain.indexOf(index) < shown;
+        }
+
+        private boolean chainDone() {
+            return endedAt < 0 || ticks - endedAt >= 4 + 2 * mines.size();
+        }
+
+        /** True once the gold wave of a cash out reached the tile found in that order. */
+        private boolean wave(int position) {
+            return endedAt < 0 || ticks - endedAt >= position * 2;
+        }
+
+        /**
+         * The ladder on the left: what the next five safe tiles pay, the next one at the
+         * bottom, brightest.
+         */
+        private void ladder() {
+            int safe = tiles() - minesCount;
+            for (int rung = 0; rung < 5; rung++) {
+                int step = revealed.size() + 1 + rung;
+                int slot = (4 - rung) * 9;
+                if (step > safe || resolved) {
+                    set(slot, Items.of(Material.GRAY_STAINED_GLASS_PANE).name(" ").build());
+                    continue;
+                }
+                double pays = MinesTable.multiplier(tiles(), minesCount, step, game.houseEdge());
+                set(slot, Items.of(rung == 0 ? Material.GOLD_INGOT : Material.GOLD_NUGGET)
+                        .name(label(player(), rung == 0 ? "panel.mines.ladder-next" : "panel.mines.ladder",
+                                "multiplier", Text.multiplier(pays)))
+                        .lore(label(player(), "panel.mines.ladder-lore", "step", step,
+                                "prize", plugin.economy().format(wager.amount() * pays)))
+                        .amount(Math.max(1, Math.min(64, step)))
+                        .glow(rung == 0)
+                        .build());
+            }
         }
 
         /**
@@ -298,11 +409,23 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
             board.linger();
         }
 
-        /** Leaving the arena ends the round like closing the menu would. */
+        /**
+         * Leaving the arena ends the round like closing the menu would; in the menu, the
+         * clock drives the tiles turning over and the finale.
+         */
         @Override
         protected void onTick() {
-            if (board != null && !resolved && board.abandoned(player())) {
-                close();
+            ticks++;
+            if (board != null) {
+                if (!resolved && board.abandoned(player())) {
+                    close();
+                }
+                return;
+            }
+            boolean moving = turning.values().stream().anyMatch(start -> ticks - start <= FLIP_TICKS * 2)
+                    || (endedAt >= 0 && ticks - endedAt <= 6 + 2 * Math.max(mines.size(), revealed.size()) + 18);
+            if (moving) {
+                render();
             }
         }
 
@@ -320,8 +443,14 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                 return;
             }
             placeMines();
+            turning.put(index, ticks);
             if (mines.contains(index)) {
                 resolved = true;
+                hit = index;
+                endedAt = ticks;
+                if (board != null) {
+                    board.exploded(index);
+                }
                 double payout = game.settle(player(), wager, 0);
                 render();
                 game.announceResult(player(), false,
@@ -336,7 +465,12 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                 return;
             }
             revealed.add(index);
-            game.sound(player(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.2f);
+            // Every safe tile rings a little higher than the last one.
+            game.sound(player(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f,
+                    (float) Math.min(2.0, 0.7 + 0.07 * revealed.size()));
+            if (board != null) {
+                board.revealed(index, multiplier());
+            }
             if (revealed.size() >= tiles() - minesCount) {
                 // Clean board: it is cashed out automatically.
                 cashOut();
@@ -351,8 +485,13 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                 return;
             }
             resolved = true;
+            cashed = true;
+            endedAt = ticks;
             double multiplier = multiplier();
             double payout = game.settle(player(), wager, multiplier);
+            if (board != null) {
+                board.cashed(payout);
+            }
             render();
             game.announceResult(player(), true,
                     plugin.messages().forSender(player(), "panel.mines.cashed-subtitle",
@@ -397,8 +536,12 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
     }
 
     /**
-     * The round painted on the arena: one tile per cell and the block on the frame
-     * south of the board as the cashier, gold whenever there is something to collect.
+     * The round painted on the arena: a chessboard of grey tiles inside a frame of lights
+     * in the colour of the risk of the next pick, chasing faster as it grows. A safe tile
+     * flips to emerald with what it pays rising from it; a mine blows up into magma and
+     * the rest of the mines go off one by one; cashing out turns the path to gold. The
+     * block on the frame south of the board is the cashier, blinking gold whenever there
+     * is something to collect, with the two blocks that choose the mines beside it.
      */
     private final class MinesBoard extends ArenaBoard {
 
@@ -408,6 +551,8 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
         private final MinesGui gui;
         private final UUID owner;
         private final int collectDz;
+        /** How each tile looks once the finale reached it. */
+        private final java.util.Map<Integer, Material> ending = new java.util.HashMap<>();
 
         MinesBoard(MinesGui gui, ArenaStage stage) {
             super(plugin, "mines", stage, boardGrid());
@@ -461,6 +606,11 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
         }
 
         @Override
+        protected boolean reserved(int dx, int dz) {
+            return dz == collectDz && (dx == 0 || dx == -MARKER || dx == MARKER);
+        }
+
+        @Override
         protected void onOpen() {
             paint();
             gui.boardHint();
@@ -471,10 +621,99 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
             gui.close();
         }
 
+        /** The cashier blinks while there is a prize on it. */
+        @Override
+        protected void onAnimate(int age) {
+            if (age % 10 == 0 && !gui.resolved && !gui.revealed.isEmpty()) {
+                paintAt(0, 0, collectDz, age % 20 == 0 ? Material.GOLD_BLOCK : Material.RAW_GOLD_BLOCK);
+            }
+        }
+
+        /** A safe tile: it flips to emerald and what the round pays now rises from it. */
+        void revealed(int cell, double multiplier) {
+            flip(cell, 2, Material.WHITE_CONCRETE, Material.LIME_CONCRETE);
+            burst(cell, org.bukkit.Particle.HAPPY_VILLAGER, 10, 0.3, 0.0);
+            popText(cell, Text.c("&a&l" + Text.multiplier(multiplier)));
+        }
+
+        /**
+         * A mine: a flash, a blast and a crater of magma, then every other mine goes off
+         * after it, one by one, and the tiles that were safe show in dim green.
+         */
+        void exploded(int cell) {
+            ending.put(cell, Material.MAGMA_BLOCK);
+            flip(cell, 2, Material.WHITE_CONCRETE, Material.RED_CONCRETE);
+            burst(cell, org.bukkit.Particle.EXPLOSION_EMITTER, 1, 0.0, 0.0);
+            burst(cell, org.bukkit.Particle.LAVA, 12, 0.4, 0.1);
+            sound(cell, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 0.8f);
+            marquee(Material.RED_CONCRETE, Material.REDSTONE_BLOCK, 0);
+            List<Integer> chain = new ArrayList<>(gui.mines);
+            chain.remove(Integer.valueOf(cell));
+            int gap = chainGap(chain.size());
+            for (int i = 0; i < chain.size(); i++) {
+                int mine = chain.get(i);
+                later(8 + i * gap, () -> {
+                    ending.put(mine, Material.TNT);
+                    flip(mine, 2, Material.ORANGE_CONCRETE);
+                    paintCell(mine, Material.TNT);
+                    burst(mine, org.bukkit.Particle.LARGE_SMOKE, 6, 0.25, 0.02);
+                    sound(mine, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.8f, 0.7f);
+                });
+            }
+            later(10 + chain.size() * gap, this::showSafe);
+        }
+
+        /**
+         * Cashing out: the path turns to gold tile by tile from the cashier outwards, the
+         * lights race round in gold, and then the mines show where they were.
+         */
+        void cashed(double payout) {
+            marquee(Material.GOLD_BLOCK, Material.OCHRE_FROGLIGHT, 1);
+            List<Integer> path = new ArrayList<>(gui.revealed);
+            path.sort(java.util.Comparator.comparingInt(c -> Math.abs(grid().dx(c)) + Math.abs(collectDz - grid().dz(c))));
+            for (int i = 0; i < path.size(); i++) {
+                int cell = path.get(i);
+                later(i * 2, () -> {
+                    ending.put(cell, Material.GOLD_BLOCK);
+                    flip(cell, 2, Material.YELLOW_CONCRETE);
+                    paintCell(cell, Material.GOLD_BLOCK);
+                    burst(cell, org.bukkit.Particle.WAX_ON, 6, 0.3, 0.0);
+                    sound(cell, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.6f, 1.2f + 0.05f * Math.min(16, path.indexOf(cell)));
+                });
+            }
+            int last = path.isEmpty() ? -1 : path.get(path.size() - 1);
+            later(path.size() * 2 + 2, () -> {
+                if (last >= 0) {
+                    popText(last, Text.c("&6&l+" + plugin.economy().format(payout)));
+                    burst(last, org.bukkit.Particle.TOTEM_OF_UNDYING, 30, 0.5, 0.3);
+                }
+                for (int mine : gui.mines) {
+                    ending.put(mine, Material.TNT);
+                    paintCell(mine, Material.TNT);
+                }
+                showSafe();
+            });
+        }
+
+        /** The tiles nobody opened that were safe, in dim green. */
+        private void showSafe() {
+            for (int cell = 0; cell < tiles(); cell++) {
+                if (!ending.containsKey(cell) && !gui.revealed.contains(cell) && !gui.mines.contains(cell)) {
+                    ending.put(cell, Material.LIME_TERRACOTTA);
+                    paintCell(cell, Material.LIME_TERRACOTTA);
+                }
+            }
+        }
+
+        /** Ticks between two mines of the chain, so even 24 of them finish in time. */
+        private int chainGap(int mines) {
+            return Math.max(1, Math.min(4, 48 / Math.max(1, mines)));
+        }
+
         /**
          * Paints the whole round: tiles, the filler of a grid the configuration does
-         * not fill, the cashier and the two blocks that choose how many mines there
-         * are, both of them only before the first reveal.
+         * not fill, the frame of lights, the cashier and the two blocks that choose how
+         * many mines there are, both of them only before the first reveal.
          */
         void paint() {
             for (int cell = 0; cell < tiles(); cell++) {
@@ -484,6 +723,15 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                 paintCell(cell, boardFiller());
             }
             boolean choosing = !gui.placed && !gui.resolved;
+            if (!gui.resolved) {
+                BoardStyle.Risk risk = BoardStyle.Risk.of(gui.risk());
+                marquee(risk.body(), risk.bulb(), switch (risk) {
+                    case LOW -> 6;
+                    case MEDIUM -> 4;
+                    case HIGH -> 3;
+                    case DEADLY -> 2;
+                });
+            }
             paintAt(0, 0, collectDz, collectMaterial());
             paintAt(-MARKER, 0, collectDz, choosing ? Material.RED_CONCRETE : Material.POLISHED_BLACKSTONE);
             paintAt(MARKER, 0, collectDz, choosing ? Material.LIME_CONCRETE : Material.POLISHED_BLACKSTONE);
@@ -493,22 +741,29 @@ public final class MinesGame extends AbstractSoloGame implements BoardGame {
                     ? MinesTable.multiplier(tiles(), gui.minesCount, gui.revealed.size() + 1, houseEdge())
                     : 0;
             double current = gui.revealed.isEmpty() ? 0 : gui.multiplier();
+            BoardStyle.Risk risk = BoardStyle.Risk.of(gui.risk());
+            int safe = tiles() - gui.minesCount;
             status(Text.c(plugin.messages().forSender(viewer, choosing
                             ? "board.mines-status-choosing" : "board.mines-status",
                     "count", gui.minesCount, "tiles", tiles(),
                     "next", Text.multiplier(next),
                     "current", Text.multiplier(current),
-                    "prize", plugin.economy().format(gui.wager.amount() * current))));
+                    "prize", plugin.economy().format(gui.wager.amount() * current))
+                    + "\n" + plugin.messages().forSender(viewer, "board.mines-progress",
+                    "bar", Text.bar(safe <= 0 ? 0 : gui.revealed.size() / (double) safe, 12, "&a█", "&8█"),
+                    "revealed", gui.revealed.size(), "safe", safe,
+                    "risk", risk.colour() + Text.percent(gui.risk()))));
         }
 
         private Material cellMaterial(int cell) {
+            Material ended = ending.get(cell);
+            if (ended != null) {
+                return ended;
+            }
             if (gui.revealed.contains(cell)) {
                 return Material.EMERALD_BLOCK;
             }
-            if (gui.resolved && gui.mines.contains(cell)) {
-                return Material.TNT;
-            }
-            return boardTile();
+            return BoardStyle.checker(cell, grid().columns(), boardTile(), Material.LIGHT_GRAY_CONCRETE_POWDER);
         }
 
         private Material collectMaterial() {

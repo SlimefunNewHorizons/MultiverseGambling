@@ -56,6 +56,52 @@ public record BoardGrid(int columns, int rows, int originX, int originZ) {
     }
 
     /**
+     * The one block frame round the board, as {@code {dx, dz}} offsets in order round it:
+     * along the north edge, down the east side, back along the south edge and up the west
+     * side. Lights chasing round a casino sign follow this order.
+     */
+    public int[][] ring() {
+        int west = originX - 1;
+        int east = originX + columns;
+        int north = originZ - 1;
+        int south = originZ + rows;
+        int[][] out = new int[2 * (columns + 2) + 2 * rows][];
+        int i = 0;
+        for (int x = west; x <= east; x++) {
+            out[i++] = new int[]{x, north};
+        }
+        for (int z = north + 1; z < south; z++) {
+            out[i++] = new int[]{east, z};
+        }
+        for (int x = east; x >= west; x--) {
+            out[i++] = new int[]{x, south};
+        }
+        for (int z = south - 1; z > north; z--) {
+            out[i++] = new int[]{west, z};
+        }
+        return out;
+    }
+
+    /**
+     * Cells that touch a cell, diagonals included, for the shock wave of a blast.
+     */
+    public java.util.List<Integer> around(int cell) {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        int column = cell % columns;
+        int row = cell / columns;
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int c = column + dx;
+                int r = row + dz;
+                if ((dx != 0 || dz != 0) && c >= 0 && c < columns && r >= 0 && r < rows) {
+                    out.add(r * columns + c);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
      * Cell at those offsets, or {@code -1} when they fall outside the board.
      */
     public int indexAt(int dx, int dz) {

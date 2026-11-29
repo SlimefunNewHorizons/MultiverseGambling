@@ -163,6 +163,13 @@ group:
     winner: '&a{player} &awins &6{pot} &afrom the jackpot.'
     survived: '&6&lYOU SURVIVED'
     survived-subtitle: '&f{prize}'
+    hit-hint: '&e&lHIT &7another player to pass them the bomb. Hits do no harm. The stage is closed until the round ends.'
+    hit-hint-house: '&e&lHIT &7the dealer to pass it the bomb; it will come to hit you back. The stage is closed until the round ends.'
+    carrying-hit: '&cBomb in your hands &8| &7hit somebody! &8| &7pot &6{pot}'
+    hit-quick: '&7Hit somebody, quick!'
+    locked-in: '&cThe stage is closed until the round ends.'
+    locked-out: '&cA hot bomb round is being played: the stage is closed until it ends.'
+    dealer-title: '&7Dealer'
   bomb-board:
     duel-intro: '&7Against the house: you and the dealer take turns, you first. Whoever finds a bomb first loses. A win pays &f{multiplier}&7.'
     board: '&7Pot: &6{pot} &8| &7board of &f{tiles} &7tiles with &c{bombs} &7bombs.'
@@ -269,6 +276,22 @@ fairness:
   explanation: '&7Every roll is derived from a server secret and your seed. When the secret rotates you can recompute it and check that nothing was touched.'
   your-seed: '&7Your current seed is &f{seed}&7. You can change it with &f/mvgam verify <text>&7.'
   seed-changed: '&aYour seed is now &f{seed}&a.'
+  header: '&8&m        &r &6Provably fair &8&m        '
+  rotated: '&aSecret rotated. Revealed: &f{seed}&a. New hash: &f{hash}&a.'
+  audit:
+    current: '&7Current secret (hash): &f{hash}'
+    previous: '&7Previous secret: &f{seed}'
+    previous-hash: '&7Its published hash: &f{hash}'
+    none: 'none yet'
+    client: '&7Your client seed: &f{seed}'
+    nonce: '&7Rolls made with this secret: &f{nonce}'
+  history:
+    header: '&8&m      &r &6Last rolls &8&m      '
+    empty: '&7No rolls recorded yet.'
+    line: '&8#{nonce} &7{time} &8| &f{roll} &8(x{count}) &8| &7seed &f{seed} &8| &7secret &f{hash}'
+    revealed: '&7Revealed secrets (hash &8» &7secret):'
+    revealed-line: '&8- &7{hash}... &8» &f{seed} &8({time})'
+    hint: '&7Check a roll: HMAC_SHA256(secret, seed:nonce:0), first 4 bytes / 2^32. The secret of a hash appears here once it rotates.'
 
 # ---------------------------------------------------------------------------
 #  Language picker: /mvgam language [code|reset]
@@ -581,11 +604,42 @@ command:
   balance-updated: '&aBalance of &f{player} &aupdated to &6{balance}&a.'
   reloaded: '&aConfiguration and messages reloaded. Active games: &f{games}&a.'
   session-cancelled: '&aClosed the game of &f{player}&a and refunded their money.'
+  no-stats: '&c&f{player} &chas not played in the casino yet.'
+  not-enough-balance: '&c&f{player} &cdoes not have &6{amount}&c.'
+  balance-refused: '&cThe economy refused to move &6{amount} &cfor &f{player}&c.'
+  nothing-to-cancel: '&7&f{game} &7is a solo game: cancel the player with &f/mvgam cancel <player>&7.'
+  game-cancelled: '&aVoided the running round of &f{game} &aand refunded everybody in it.'
+  games:
+    header: '&8&m        &r &6MultiverseGambling catalogue &8&m        '
+    line: '  {state} &f{game} &7({id}) &8- &7{min} to {max}'
+  stats:
+    header: '&8&m        &r &6Stats for {player} &8&m        '
+    games: '&7Games: &f{games} &8| &7Wins: &f{wins} &8({rate})'
+    money: '&7Wagered: &f{wagered} &8| &7Returned: &f{returned}'
+    profit: '&7Profit: {profit} &8| &7Actual RTP: &f{rtp}'
+    best: '&7Biggest win: &f{prize} &8| &7Favourite game: &f{game}'
+  top:
+    header: '&8&m        &r &6Ranking &7({mode}) &8&m        '
+    empty: '&7No data yet.'
+    line: '{colour}{position}. &f{player} &8- &f{value}'
+  info:
+    header: '&8&m        &r &6MultiverseGambling &8&m        '
+    economy: '&7Economy: &f{provider}'
+    games: '&7Games: &f{games} &7({active} active)'
+    edge: '&7House edge: &f{edge}'
+    fairness: '&7Provably fair: &f{state}'
+    secret: '&7Current secret (hash): &f{hash}'
+    world: '&7World: &f{world}'
+    enabled: 'enabled'
+    disabled: 'disabled'
 
 # Lines of the four games played by clicking the blocks of their arena.
 board:
   mines-status-choosing: '&c&l{count} &7mines on &f{tiles} &7tiles\n&7First tile pays &a{next}\n&8More mines, more every tile pays\n&cred &8-1  &agreen &8+1  &8click a tile to start'
   mines-status: '&7Mines: &c{count}  &7Next tile: &a{next}\n&7Cash out now: &6{current} &7= &f{prize}'
+  mines-progress: '{bar} &f{revealed}&7/&f{safe} &8| &7mine next: {risk}'
+  scratch-status: '&d&lSCRATCH CARD &8| &7bet &f{bet}\n&7Scratch &f{left} &7more {dots}\n&7Three of a kind pays up to &6{top}'
+  bomb-status: '&7Turn: {player}\n&7Bombs left: &c{bombs} &8| &7players: &f{alive}\n{bar} &f{revealed}&7/&f{tiles}'
   finished: '&7Round over. Click the board to play again.'
   mines-count: '&7Mines: &c{count}&7 of &f{tiles}&7. &aGreen &7adds and &cred &7removes; click a tile to reveal.'
   cash-out: '&7Cashing out pays &f{prize}&7: click the &6gold block&7.'
@@ -844,6 +898,10 @@ panel:
     lost: '&7You stepped on a mine on tile &f{tile} &7and you lost &f{bet}'
     cashed-subtitle: '&a{multiplier}'
     cashed: '&7Cashed out at &f{multiplier} &7with &f{safe} &7safe tiles out of &f{total}'
+    risk: '&7Chance the next tile is a mine: {chance}'
+    ladder: '&6{multiplier}'
+    ladder-next: '&a&l{multiplier} &7- next tile'
+    ladder-lore: '&7After &f{step} &7safe tiles: &f{prize}'
   coin-flip:
     title: '&8{game} &7· &6Pick a side'
     side-heads: '&fheads'
@@ -1085,6 +1143,7 @@ panel:
       - '&eClick a tile to reveal it'
     turn: '&7Turn of &f{player}'
     turn-lore: '&7If they do not pick in time, a random tile is revealed.'
+    opened-by: '&7Opened by {player}'
   roulette:
     title: '&8{game} &7· &6Place your bet'
     grid-title: '&8{game} &7· &6Pick a number'

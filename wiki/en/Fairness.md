@@ -19,8 +19,10 @@ roll = HMAC-SHA256(serverSecret, clientSeed:nonce:cursor)
 - The **nonce** counts the rolls issued, and the **cursor** separates the several random values
   a single game may need.
 
-When the secret rotates, the previous secret is revealed. The hash you were shown before now
-matches the secret you can read: anyone can redo the maths and check that nothing was changed.
+The secret rotates every `fairness.rotate-every-hours` (24 by default), on every restart and
+when an administrator runs `/mvgam verify rotate`. Then the previous secret is revealed: the
+hash you were shown before now matches the secret you can read, and anyone can redo the maths
+and check that nothing was changed.
 
 ## Auditing
 
@@ -37,6 +39,16 @@ previous secret, your client seed and how many rolls have been issued in this se
 
 Changes your client seed. Do it whenever you like; the change applies to the rolls that come
 after it.
+
+```
+/mvgam verify history
+/mvgam verify history house
+```
+
+Lists your last 10 rolls (or the house's, which decide the group rounds): nonce, time, result,
+client seed and the hash of the secret that made them, followed by the last secrets revealed.
+Once the secret of a roll is out, recompute it: `HMAC_SHA256(secret, seed:nonce:0)`, take the
+first 4 bytes as an unsigned number and divide by 2^32.
 
 ## Rules the service follows
 

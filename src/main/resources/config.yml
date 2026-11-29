@@ -46,6 +46,10 @@ fairness:
   # Provably fair: publish the hash of the secret and let anyone audit every
   # roll with /mvgam verify. Leaving this on is strongly recommended.
   provably-fair: true
+  # Hours each server secret is used. Then it is revealed (/mvgam verify shows it) and
+  # replaced, so players can check their rolls. 0 = only on restart or with
+  # /mvgam verify rotate. The secret of the last run is always revealed on start.
+  rotate-every-hours: 24
 
 data:
   save-every-minutes: 5
@@ -146,7 +150,9 @@ world:
 group:
   # Seconds the betting window of each round stays open.
   betting-seconds: 20
+  # Most players a room takes. Each game also has its own limit; the lower one wins.
   max-players: 24
+  # Last seconds of the betting window counted out loud, one line per second.
   countdown: 5
   # Commission the house keeps from every pot won by one player (jackpot, dice poker, duels,
   # the bomb and revolver games). It is never paid out: it leaves the economy, which is

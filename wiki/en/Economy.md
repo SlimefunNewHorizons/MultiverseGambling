@@ -62,6 +62,16 @@ next engine.
 `economy.starting-balance` (1000 by default) and is credited the first time a player is seen,
 with a message. Balances are saved every `data.save-every-minutes` minutes and on shutdown.
 
+## Money that never gets lost
+
+- **Bets in flight.** Every bet is written to `bet-journal` once it leaves the wallet and
+  erased once its payout lands. After a crash, a kick or a refused payout the entry stays
+  there as money owed and is retried when the player joins, every minute and at startup.
+- **Round history.** Every settled round, group rounds included, is appended to
+  `history/rounds-YYYY-MM-DD.jsonl` with the game, the stake, the payout and the result.
+- **Safe files.** Data files are written to a `.tmp` file and swapped in one step, so a crash
+  leaves the old file or the new one, never half of each.
+
 Administration commands:
 
 ```

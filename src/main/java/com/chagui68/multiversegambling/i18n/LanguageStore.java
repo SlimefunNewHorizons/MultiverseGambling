@@ -85,12 +85,17 @@ public final class LanguageStore {
     }
 
     public void save() {
-        Map<String, String> raw = new HashMap<>();
-        chosen.forEach((id, code) -> raw.put(id.toString(), code));
-        JsonStore.write(plugin.getLogger(), file, gson, MAP_TYPE, raw);
+        snapshot().run();
     }
 
     public void saveAsync() {
-        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, this::save);
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, snapshot());
+    }
+
+    /** Rendered on the main thread, which is the only one that touches the map. */
+    private Runnable snapshot() {
+        Map<String, String> raw = new HashMap<>();
+        chosen.forEach((id, code) -> raw.put(id.toString(), code));
+        return JsonStore.prepare(plugin.getLogger(), file, gson.toJson(raw, MAP_TYPE));
     }
 }

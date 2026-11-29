@@ -40,17 +40,23 @@ fi
 cd "$TMP"
 BRANCH="$(git symbolic-ref --short HEAD 2>/dev/null || echo master)"
 
+# Mirror en/ and es/ exactly: older flat pages or deleted pages would clash with the
+# moved ones, because GitHub resolves wiki links by page name, not by folder.
+git rm -r --quiet --ignore-unmatch -- '*.md'
 copied=0
-for page in "$SRC"/*.md; do
-    name="$(basename "$page")"
-    if [ "$name" = "README.md" ]; then
-        continue
-    fi
-    cp "$page" .
-    copied=$((copied + 1))
+for lang in en es; do
+    mkdir -p "$lang"
+    for page in "$SRC/$lang"/*.md; do
+        [ "$(basename "$page")" = "_Sidebar.md" ] && continue
+        cp "$page" "$lang/"
+        copied=$((copied + 1))
+    done
 done
+# GitHub shows one sidebar for the whole wiki, so only the English one (it lists both
+# languages) is published, at the root.
+cp "$SRC/en/_Sidebar.md" _Sidebar.md
 
-git add -- '*.md'
+git add -A -- .
 if git diff --cached --quiet; then
     echo "Nothing to publish: the wiki is already up to date ($copied pages checked)."
     exit 0

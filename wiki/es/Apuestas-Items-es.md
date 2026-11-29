@@ -9,7 +9,7 @@ custom se paga en copias de esa misma espada.
 | Juego | Id | Resultados que muestra el menú de ítems |
 |---|---|---|
 | Ruleta clásica | `roulette` | Apuestas sencillas, una docena o columna, un número pleno |
-| Tragaperras | `slots` | Cada trío y cada pareja que paga |
+| Tragamonedas | `slots` | Cada trío y cada pareja que paga |
 | Dados | `dice` | Cinco objetivos de ejemplo, del 75% de probabilidad al 1% |
 | Plinko | `plinko` | Cada cubeta del tablero |
 | Ruleta de la suerte | `lucky-wheel` | Cada multiplicador de la rueda y cuántos segmentos lo llevan |

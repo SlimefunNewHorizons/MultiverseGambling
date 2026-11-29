@@ -40,6 +40,9 @@ stake everything, and the game panels expose cash out, stand, double down or sho
 |---|---|
 | `/mvgam verify` | Shows the current secret hash, the previous secret and your seed |
 | `/mvgam verify <text>` | Changes your client seed to that text |
+| `/mvgam verify history` | Your last rolls with nonce, seed and secret hash, and the secrets already revealed |
+| `/mvgam verify history house` | The same for the rolls of the house (group rounds) |
+| `/mvgam verify rotate` | Reveals the current secret now and starts a new one (admin) |
 
 See [Fairness](Fairness) for the full explanation.
 
@@ -69,9 +72,11 @@ See [Fairness](Fairness) for the full explanation.
 | `/mvgam give <player> <amount>` | Adds balance |
 | `/mvgam take <player> <amount>` | Removes balance |
 | `/mvgam set <player> <amount>` | Sets the balance to an exact value |
-| `/mvgam cancel <player>` | Closes somebody's game and refunds their money |
+| `/mvgam cancel <player>` | Closes somebody's solo game and refunds their money |
+| `/mvgam cancel game <id>` | Voids the running round of a group game or the poker table and refunds everybody |
 
-Amounts accept a comma or a dot: `1000`, `1000.50`, `1000,50`.
+Amounts accept a comma or a dot: `1000`, `1000.50`, `1000,50`. `NaN` and `Infinity` are
+refused, and `take` says so when the player does not have the amount.
 
 All of them need `mvgam_admin`, which operators have. See [Permissions](Permissions).
 
@@ -87,6 +92,9 @@ only one way to write each command:
 | `/mvgam top wagered` | Ranking by volume |
 | `/mvgam top prize` | Ranking by biggest win |
 | `/mvgam verify <text>` | Sets your client seed to that text |
+| `/mvgam verify history [house]` | Lists the last rolls |
+| `/mvgam verify rotate` | Rotates the secret (admin) |
+| `/mvgam cancel game <id>` | Voids a table round (admin) |
 | `/mvgam language es` / `<code>` / `reset` | Picks a language, or goes back to automatic |
 | `/mvgam world build` | Rebuilds the casino world (admin) |
 | `/mvgam action house` | Takes on the house when you are alone in a group room |
