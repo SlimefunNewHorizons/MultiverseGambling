@@ -31,11 +31,12 @@ public interface Game {
     }
 
     /**
-     * True when one player alone can play it against the house: every solo game, and
-     * the group games that seat the dealer when the room is empty.
+     * True for the group games that seat the dealer when the room is empty, so they offer
+     * the extra "against the house" button. A solo game is already against the house, so
+     * that button would only repeat "play again".
      */
     default boolean playableAgainstHouse() {
-        return category() == GameCategory.SOLO;
+        return false;
     }
 
     default Material icon() {
