@@ -11,6 +11,9 @@ const SLUG = (process.env.PROJECT_SLUG || '').toLowerCase();
 const NOMBRE = process.env.PROJECT_NAME || SLUG;
 const RESUMEN = (process.env.PROJECT_SUMMARY || 'MultiverseGambling - High performance Paper 1.21.11 expansion for Slimefun4.').slice(0, 256);
 const ORG_PEDIDA = process.env.MODRINTH_ORG || '';
+// The README links to its own sections and to files of the repo, which go nowhere on Modrinth,
+// so a repo can ship a page of its own for Modrinth in docs/modrinth.md.
+const DESCRIPCION = existsSync('docs/modrinth.md') ? 'docs/modrinth.md' : 'README.md';
 
 if (!TOKEN) {
   console.error('Falta MODRINTH_TOKEN.');
@@ -61,8 +64,8 @@ let proyecto = (await buscarProyecto(process.env.MODRINTH_PROJECT_ID)) || (await
 if (!proyecto) {
   console.log(`No existe el proyecto "${SLUG}"; se crea.`);
 
-  const cuerpo = existsSync('README.md')
-    ? readFileSync('README.md', 'utf8')
+  const cuerpo = existsSync(DESCRIPCION)
+    ? readFileSync(DESCRIPCION, 'utf8')
     : `# ${NOMBRE}\n\nAddon de Slimefun para DrakesCraft.`;
 
   const datos = {
@@ -193,15 +196,15 @@ try {
 
 // --- Descripcion larga sincronizada con README -------------------------------------------
 try {
-  if (existsSync('README.md')) {
-    const cuerpo = readFileSync('README.md', 'utf8');
+  if (existsSync(DESCRIPCION)) {
+    const cuerpo = readFileSync(DESCRIPCION, 'utf8');
     if (cuerpo.trim() && cuerpo !== proyecto.body) {
       const r = await fetch(`${V2}/project/${proyecto.id}`, {
         method: 'PATCH',
         headers: { ...cabeceras, 'Content-Type': 'application/json' },
         body: JSON.stringify({ body: cuerpo }),
       });
-      console.log(r.ok ? 'Descripcion sincronizada con el README.'
+      console.log(r.ok ? `Descripcion sincronizada con ${DESCRIPCION}.`
                        : `No se pudo actualizar la descripcion (HTTP ${r.status}).`);
     }
   }

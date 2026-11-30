@@ -101,22 +101,25 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------
-  # Compila y, si procede, publica.
+  # Mantiene la ficha del proyecto (icono, descripcion, galeria, revision) en cada push y, si
+  # la version del pom es nueva, compila y la sube. La ficha va aparte para que un cambio de
+  # icono o de descripcion llegue a Modrinth sin tener que sacar una version.
   # ---------------------------------------------------------------------------
   publicar:
     needs: decidir
-    if: needs.decidir.outputs.publicar == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Preparar Java 21
+        if: needs.decidir.outputs.publicar == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
       - name: "Clonar dependencias del Maven Repo de Slimefun: New Horizons"
+        if: needs.decidir.outputs.publicar == 'true'
         run: |
           mkdir -p ~/.m2/repository
           git clone --depth 1 https://github.com/SlimefunNewHorizons/maven-repo.git /tmp/drakes-maven-repo
@@ -141,6 +144,7 @@ jobs:
           "
 
       - name: Compilar
+        if: needs.decidir.outputs.publicar == 'true'
         run: |
           if [ -f pom.xml ]; then
             echo "Compilando con Maven"
@@ -155,6 +159,7 @@ jobs:
           fi
 
       - name: Verificar que el jar existe y es coherente con la version del pom
+        if: needs.decidir.outputs.publicar == 'true'
         # Sin este paso, un pom sin commitear hace que Actions suba un build con la version del
         # commit anterior, y Modrinth lo rechaza como duplicado o reparte un binario viejo. Se
         # compara el nombre del jar con la version real del pom para que el fallo sea ruidoso.
@@ -181,6 +186,7 @@ jobs:
 
       - name: Localizar el jar
         id: jar
+        if: needs.decidir.outputs.publicar == 'true'
         run: |
           set -euo pipefail
           RUTA="$(find target -maxdepth 2 -name '*.jar' \
@@ -231,8 +237,8 @@ jobs:
         run: node .github/scripts/modrinth-ensure-project.mjs
 
       - name: Publicar en Modrinth
-        # Se salta solo en dry_run: si el proyecto no existia, el paso anterior ya lo creo.
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        # Solo con version nueva y fuera de dry_run: si el proyecto no existia, el paso anterior ya lo creo.
+        if: ${{ needs.decidir.outputs.publicar == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           modrinth-id: ${{ steps.cfg.outputs.project_id }}
