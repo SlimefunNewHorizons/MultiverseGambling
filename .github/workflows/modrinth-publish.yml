@@ -2,10 +2,9 @@
 #
 # QUE HACE
 #   - Compila el addon y publica el jar en Modrinth.
-#   - Solo publica cambios que valen la pena: se salta versiones por cambios menores (< umbral de
-#     lineas en src/) salvo que sean urgentes.
-#   - Un hotfix se publica siempre: se detecta por palabra clave en el commit ([URGENT], [HOTFIX],
-#     "fix: dupe", "fix: crash").
+#   - Publica cada version del pom.xml que Modrinth aun no tenga. Para sacar una version nueva
+#     basta con subir el numero en el pom y hacer push a main. Mientras el numero no cambie, no
+#     se sube nada: Modrinth ya tiene ese build.
 #   - Convierte el banner .svg ANIMADO a .gif para la galeria (Modrinth no renderiza SVG).
 #   - Usa el README.md del repo como descripcion del proyecto en Modrinth.
 #
@@ -32,6 +31,7 @@ on:
       - 'build.gradle'
       - 'README.md'
       - 'docs/**'
+      - '.github/workflows/modrinth-publish.yml'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -39,7 +39,7 @@ on:
         type: boolean
         default: true
       force:
-        description: 'Publicar aunque el cambio sea menor'
+        description: 'Publicar aunque Modrinth ya tenga esta version del pom'
         type: boolean
         default: false
 
@@ -61,14 +61,16 @@ jobs:
       motivo: ${{ steps.evaluar.outputs.motivo }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2  # necesitamos el commit anterior para medir el diff
 
       - id: evaluar
         env:
-          UMBRAL_LINEAS: '5'
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          PROYECTO: ${{ vars.MODRINTH_PROJECT_ID || github.event.repository.name }}
         run: |
           set -euo pipefail
+
+          VER="$(mvn -q -ntp help:evaluate -Dexpression=project.version -DforceStdout | tail -n1 | tr -d '[:space:]')"
+          echo "Version del pom: $VER"
 
           # El disparo manual manda: si se pidio force, se publica.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" = "true" ]; then
@@ -77,48 +79,25 @@ jobs:
             exit 0
           fi
 
-          # Un hotfix se publica siempre, sin importar el tamano del cambio. Se buscan los mensajes
-          # de TODOS los commits del push, no solo el ultimo: un fix suele venir seguido de un
-          # "chore(release): bump version", y mirar solo ese ultimo mensaje hacia que el fix se
-          # pasara por alto y la release se omitiria.
-          RANGO="${{ github.event.before }}..${{ github.sha }}"
-          MENSAJES="$(git log --pretty=%B "$RANGO" 2>/dev/null || git log -3 --pretty=%B)"
-          if echo "$MENSAJES" | grep -qiE '\[URGENT\]|\[HOTFIX\]|\[RELEASE\]|modrinth|ci:|fix: *dupe|fix: *crash|dupe|exploit|^fix\(|^hotfix'; then
-            echo "publicar=true"  >> "$GITHUB_OUTPUT"
-            echo "motivo=hotfix detectado en los mensajes del push"  >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          # Se compara con lo que YA esta en Modrinth, no con HEAD~1: comparar con el commit
+          # anterior dejaba sin publicar una version que ya estaba en el pom cuando se anadio este
+          # workflow, o un bump que no fuera el ultimo commit del push. Con token, porque un
+          # proyecto en borrador o en revision no es visible sin el.
+          CODIGO="$(curl -sS -o /tmp/versiones.json -w '%{http_code}' \
+                    -H "Authorization: $MODRINTH_TOKEN" -H 'User-Agent: SlimefunNewHorizons/publicador' \
+                    "https://api.modrinth.com/v2/project/$PROYECTO/version")"
+          case "$CODIGO" in
+            404) YA_ESTA=false ;;  # el proyecto aun no existe: se crea al publicar
+            200) YA_ESTA="$(jq --arg v "$VER" 'any(.[]; .version_number == $v)' /tmp/versiones.json)" ;;
+            *) echo "::error::Modrinth respondio HTTP $CODIGO al listar las versiones de $PROYECTO"; exit 1 ;;
+          esac
 
-          # Cambio normal: se mide cuantas lineas de codigo cambiaron (src/ y build).
-          if git rev-parse HEAD~1 >/dev/null 2>&1; then
-            LINEAS="$(git diff --numstat HEAD~1 HEAD -- 'src/**' pom.xml build.gradle \
-                      | awk '{ s += $1 + $2 } END { print s + 0 }')"
-          else
-            LINEAS=9999  # primer commit: publicar
-          fi
-
-          echo "Lineas de codigo cambiadas: $LINEAS (umbral $UMBRAL_LINEAS)"
-
-          # Si la version del pom no ha cambiado respecto al commit anterior, el build seria
-          # identico al ya publicado. Modrinth rechaza una version repetida, asi que en vez de
-          # subir un duplicado se salta. Esto es lo que paso cuando el bump a 4.4 se quedo sin
-          # commitear: Actions reconstruyo y volvio a subir un 4.3.
-          VER_NUEVA="$(mvn -q -ntp help:evaluate -Dexpression=project.version -DforceStdout 2>/dev/null | tail -n1 | tr -d '[:space:]' || true)"
-          if git show HEAD~1:pom.xml >/tmp/pom-prev.xml 2>/dev/null; then
-            VER_PREV="$(mvn -q -ntp -f /tmp/pom-prev.xml help:evaluate -Dexpression=project.version -DforceStdout 2>/dev/null | tail -n1 | tr -d '[:space:]' || true)"
-            if [ -n "$VER_NUEVA" ] && [ -n "$VER_PREV" ] && [ "$VER_NUEVA" = "$VER_PREV" ]; then
-              echo "publicar=false" >> "$GITHUB_OUTPUT"
-              echo "motivo=la version del pom sigue en $VER_NUEVA; no hay version nueva que publicar" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          fi
-
-          if [ "$LINEAS" -ge "${UMBRAL_LINEAS}" ]; then
-            echo "publicar=true"  >> "$GITHUB_OUTPUT"
-            echo "motivo=cambio de $LINEAS lineas (>= $UMBRAL_LINEAS)"  >> "$GITHUB_OUTPUT"
-          else
+          if [ "$YA_ESTA" = "true" ]; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
-            echo "motivo=cambio menor de $LINEAS lineas; no se satura Modrinth"  >> "$GITHUB_OUTPUT"
+            echo "motivo=Modrinth ya tiene la version $VER; sube el numero en pom.xml para publicar" >> "$GITHUB_OUTPUT"
+          else
+            echo "publicar=true"  >> "$GITHUB_OUTPUT"
+            echo "motivo=version $VER" >> "$GITHUB_OUTPUT"
           fi
 
   # ---------------------------------------------------------------------------
@@ -233,6 +212,8 @@ jobs:
             node .github/scripts/svg-to-png.mjs docs/banner.svg docs/banner.png 1280 640 || true
           elif [ -f banner.svg ] && [ ! -f docs/banner.png ]; then
             node .github/scripts/svg-to-png.mjs banner.svg docs/banner.png 1280 640 || true
+          elif [ -f assets/banner.svg ] && [ ! -f docs/banner.png ]; then
+            node .github/scripts/svg-to-png.mjs assets/banner.svg docs/banner.png 1280 640 || true
           fi
 
       - name: Asegurar que el proyecto existe en Modrinth (lo crea si falta)
@@ -243,7 +224,7 @@ jobs:
           MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
           PROJECT_SLUG: ${{ github.event.repository.name }}
           PROJECT_NAME: ${{ github.event.repository.name }}
-          PROJECT_SUMMARY: ${{ github.event.repository.description }}
+          PROJECT_SUMMARY: ${{ github.event.repository.description || 'Chance and betting engine for Paper 1.21.11, 26.1 and 26.2 with 22 solo and group minigames, a casino world and in-game English or Spanish.' }}
           # Vacio = se envia a la cola de revision de Modrinth. Poner "true" lo deja en borrador.
           MODRINTH_DRAFT: ${{ vars.MODRINTH_DRAFT }}
           PROJECT_LICENSE: ${{ vars.MODRINTH_LICENSE }}
@@ -260,10 +241,10 @@ jobs:
           version: ${{ steps.jar.outputs.version }}
           name: ${{ github.event.repository.name }} ${{ steps.jar.outputs.version }}
           version-type: release
+          # Sin spigot: el plugin usa APIs solo de Paper (Adventure, PrePlayerAttackEntityEvent).
           loaders: |
             paper
             purpur
-            spigot
           # Versiones soportadas: el jar (API 1.21.11, bytecode Java 21) funciona en las tres.
           game-versions: |
             1.21.11

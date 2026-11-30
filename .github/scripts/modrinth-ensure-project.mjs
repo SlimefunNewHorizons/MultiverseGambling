@@ -70,7 +70,7 @@ if (!proyecto) {
     title: NOMBRE,
     description: RESUMEN,
     body: cuerpo,
-    categories: ['utility', 'technology', 'storage'],
+    categories: ['economy', 'minigame'],
     client_side: 'unsupported',
     server_side: 'required',
     project_type: 'mod',
