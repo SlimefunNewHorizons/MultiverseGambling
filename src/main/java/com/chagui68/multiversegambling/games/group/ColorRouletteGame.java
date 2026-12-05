@@ -117,14 +117,43 @@ public final class ColorRouletteGame extends AbstractGroupGame {
     }
 
     /**
+     * True once the wheel has started spinning (or a duel against the house has started),
+     * so colour picks can no longer be changed.
+     */
+    static boolean isChoiceLocked(Phase phase, boolean houseDuel, Outcome result) {
+        return result != null || (phase == Phase.IN_GAME && houseDuel);
+    }
+
+    /**
+     * Validates and records a player's colour pick before the wheel spins.
+     *
+     * @return {@code null} when the choice succeeded, or the language key explaining why it was refused
+     */
+    static String applyChoice(Map<UUID, Outcome> choices, UUID playerId, boolean inPot,
+                              Phase phase, boolean houseDuel, Outcome result, Outcome outcome) {
+        if (!inPot) {
+            return "group.not-in-color-round";
+        }
+        if (isChoiceLocked(phase, houseDuel, result)) {
+            return "group.color-roulette.already-spinning";
+        }
+        if (outcome == null) {
+            return "group.unknown-action";
+        }
+        choices.put(playerId, outcome);
+        return null;
+    }
+
+    /**
      * The player picks which colour to back.
      */
     void choose(Player player, Outcome outcome) {
-        if (!pot.contains(player.getUniqueId())) {
-            message(player, "group.not-in-color-round");
+        String refusal = applyChoice(choices, player.getUniqueId(), pot.contains(player.getUniqueId()),
+                phase, houseDuelActive(), result, outcome);
+        if (refusal != null) {
+            message(player, refusal);
             return;
         }
-        choices.put(player.getUniqueId(), outcome);
         sound(player, Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.6f);
         houseChoiceMade(player);
         ColorWheel wheel = wheel();
@@ -168,6 +197,7 @@ public final class ColorRouletteGame extends AbstractGroupGame {
 
     @Override
     protected void onRoundStart() {
+        choices.keySet().retainAll(pot.participants());
         result = null;
         timer = 0;
 

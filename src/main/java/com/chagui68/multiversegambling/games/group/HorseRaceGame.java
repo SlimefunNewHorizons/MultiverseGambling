@@ -118,7 +118,7 @@ public final class HorseRaceGame extends AbstractGroupGame {
 
     @Override
     protected void onRoundStart() {
-        picks.replaceAll((id, horse) -> horse);
+        picks.keySet().retainAll(pot.participants());
         ensureField();
         winner = drawWinner();
         race = buildRace();
@@ -289,27 +289,60 @@ public final class HorseRaceGame extends AbstractGroupGame {
         endRound();
     }
 
+    /**
+     * True once the race has started and the winner has been drawn, so horse picks
+     * can no longer be changed.
+     */
+    static boolean isPickLocked(Phase phase, int winner) {
+        return phase == Phase.IN_GAME || winner >= 0;
+    }
+
+    /**
+     * Validates and records a player's horse pick before the race starts.
+     *
+     * @return {@code null} when the pick succeeded, or the language key explaining why it was refused
+     */
+    static String applyPick(Map<UUID, Integer> picks, UUID playerId, boolean inPot,
+                            Phase phase, int winner, int runners, int horse) {
+        if (!inPot) {
+            return "group.not-betting-this-round";
+        }
+        if (isPickLocked(phase, winner)) {
+            return "group.race.already-started";
+        }
+        if (horse < 0 || horse >= runners) {
+            return "group.invalid-horse";
+        }
+        picks.put(playerId, horse);
+        return null;
+    }
+
+    private static int parseHorseIndex(String raw) {
+        try {
+            return Integer.parseInt(raw) - 1;
+        } catch (NumberFormatException error) {
+            return -1;
+        }
+    }
+
     @Override
     public void handleAction(Player player, String action, String[] args) {
         if ("horse".equals(action) && args.length > 0) {
-            if (!pot.contains(player.getUniqueId())) {
-                message(player, "group.not-betting-this-round");
+            boolean inPot = pot.contains(player.getUniqueId());
+            if (inPot && !isPickLocked(phase, winner)) {
+                ensureField();
+            }
+            int horse = parseHorseIndex(args[0]);
+            String refusal = applyPick(picks, player.getUniqueId(), inPot,
+                    phase, winner, field.size(), horse);
+            if (refusal != null) {
+                message(player, refusal);
                 return;
             }
-            try {
-                int horse = Integer.parseInt(args[0]) - 1;
-                if (horse < 0 || horse >= plugin.config().horseRaceRunners()) {
-                    message(player, "group.invalid-horse");
-                    return;
-                }
-                picks.put(player.getUniqueId(), horse);
-                tellKeyed(player.getUniqueId(), "group.race.picked", "horse", horse + 1);
-                broadcastPlain("group.race.goes-with",
-                        "player", player.getName(), "horse", horse + 1);
-                houseChoiceMade(player);
-            } catch (NumberFormatException error) {
-                message(player, "group.invalid-horse");
-            }
+            tellKeyed(player.getUniqueId(), "group.race.picked", "horse", horse + 1);
+            broadcastPlain("group.race.goes-with",
+                    "player", player.getName(), "horse", horse + 1);
+            houseChoiceMade(player);
             return;
         }
         super.handleAction(player, action, args);
