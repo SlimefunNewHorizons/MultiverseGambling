@@ -24,17 +24,17 @@ general:
 
 economy:
   invalid-amount: '&cThat is not a valid bet amount.'
-  limit-stake: '&cThat bet is above the maximum the casino accepts.'
+  limit-stake: '&cThat bet is above the maximum the game hall accepts.'
   limit-loss: '&cYou reached the loss limit for this hour. Take a break and come back later.'
   limit-rate: '&cYou are betting too fast. Wait a few seconds.'
-  journal-failed: '&cThe casino could not record your bet, so nothing was charged. Try again.'
+  journal-failed: '&cThe game hall could not record your bet, so nothing was charged. Try again.'
   wallet-header: '&6Casino wallet: &f{wallet}&7. Your balances:'
   wallet-hint: '&7Switch with &f/mvgam wallet <name>&7 (not while you are in a game).'
   wallet-busy: '&cFinish or close your open game before changing wallet.'
   wallet-unknown: '&cYou have no bank account in &f{wallet}&c. Use &f/mvgam wallet&c to see yours.'
-  wallet-none: '&cThe casino is not playing with bank wallets on this server.'
+  wallet-none: '&cThe game hall is not playing with bank wallets on this server.'
   not-enough-money: '&cYou cannot afford a bet of {bet}.'
-  account-created: '&7Welcome to the casino. We opened an account for you with {balance}.'
+  account-created: '&7Welcome to the game hall. We opened an account for you with {balance}.'
 
 games:
   closed-cashed: '&7You left the round with your winnings: cashed out at &f{multiplier} &7(&a{prize}&7).'
@@ -46,7 +46,7 @@ games:
   tie: '&e&l= &ePush: you get your &f{bet} &eback.'
   lose: '&c&l✖ &cYou lose &f{bet}&c.'
   abandoned: '&c&l✖ &cYou left the game and lose &f{bet}&c.'
-  global-announcement: '&8[&6MultiverseGambling&8] &f{player} &7just won &6{prize} &7at the casino (profit of &6{profit}&7).'
+  global-announcement: '&8[&6MultiverseGambling&8] &f{player} &7just won &6{prize} &7at the game hall (profit of &6{profit}&7).'
   win-title: '&6&lYOU WON!'
   lose-title: '&c&lNO PRIZE'
 
@@ -309,14 +309,14 @@ language:
 #  Casino world: /mvgam world [build|info]
 # ---------------------------------------------------------------------------
 world:
-  protected: '&cThe casino is protected: only administrators can change it.'
-  disabled: '&cThe casino world is disabled in the configuration.'
-  teleporting: '&aWelcome to the casino world &f{world}&a.'
-  unavailable: '&cThe casino world is not ready yet; check the server console.'
+  protected: '&cThe game hall is protected: only administrators can change it.'
+  disabled: '&cThe game hall world is disabled in the configuration.'
+  teleporting: '&aWelcome to the game hall world &f{world}&a.'
+  unavailable: '&cThe game hall world is not ready yet; check the server console.'
   built: '&aCasino world &f{world} &abuilt: the plaza, the boulevards and every pavilion are ready.'
-  build-failed: '&cThe casino world &f{world} &ccould not be built; check the server console.'
-  building: '&eBuilding the casino world &f{world}&e in the background; you will be told when it is done.'
-  build-busy: '&eThe casino world is already being built (&f{progress}&e done).'
+  build-failed: '&cThe game hall world &f{world} &ccould not be built; check the server console.'
+  building: '&eBuilding the game hall world &f{world}&e in the background; you will be told when it is done.'
+  build-busy: '&eThe game hall world is already being built (&f{progress}&e done).'
   # Floating boards and names in the casino world, written in the default language.
   usage:
     title: '&e&l{game}'
@@ -324,7 +324,7 @@ world:
     wallet: '&7Plays with your wallet: &f/mvgam wallet'
     help: '&8/mvgam help {id}'
   decor:
-    welcome: '&fWelcome to the casino!'
+    welcome: '&fWelcome to the game hall!'
     menu: '&e/mvgam menu &7- every game'
     play-any: '&e/mvgam play <id> &7- straight to a game'
     language: '&e/mvgam language &7- your language'
@@ -350,7 +350,7 @@ world:
     hint-missing: 'the world is not loaded; fix the console error and run /mvgam world build'
     hint-not-prepared: 'the world is loaded but the plugin could not prepare it; fix the console error and run /mvgam world build'
     hint-unbuilt: 'the structures are not built yet; run /mvgam world build'
-    hint-building: 'the casino is being built right now; it only takes a few seconds'
+    hint-building: 'the game hall is being built right now; it only takes a few seconds'
     hint-partial: 'some arenas are missing; run /mvgam world build'
     hint-size: 'world.size is too small for every game; raise it and run /mvgam world build'
     hint-board-too-big: 'these games stay in their menu because their board does not fit an arena: {games}'
@@ -382,8 +382,8 @@ items:
   mixed: '&cOne kind of item at a time'
   blocked: '&cThat item cannot be staked'
   too-many: '&cToo many items for one bet'
-  unpriced: '&cThe casino has no price for that item, so it cannot be staked.'
-  too-valuable: '&cThat item or that bet is worth more than the casino accepts.'
+  unpriced: '&cThe game hall has no price for that item, so it cannot be staked.'
+  too-valuable: '&cThat item or that bet is worth more than the game hall accepts.'
   empty: '&cNothing to stake'
   outcomes: '&b&lWhat you get back'
   outcomes-empty: '&7Put items in the chest to see it.'
@@ -606,7 +606,7 @@ command:
   balance-updated: '&aBalance of &f{player} &aupdated to &6{balance}&a.'
   reloaded: '&aConfiguration and messages reloaded. Active games: &f{games}&a.'
   session-cancelled: '&aClosed the game of &f{player}&a and refunded their money.'
-  no-stats: '&c&f{player} &chas not played in the casino yet.'
+  no-stats: '&c&f{player} &chas not played in the game hall yet.'
   not-enough-balance: '&c&f{player} &cdoes not have &6{amount}&c.'
   balance-refused: '&cThe economy refused to move &6{amount} &cfor &f{player}&c.'
   nothing-to-cancel: '&7&f{game} &7is a solo game: cancel the player with &f/mvgam cancel <player>&7.'
@@ -676,7 +676,7 @@ gui:
       - ''
       - '&eClick to travel'
     world-off:
-      - '&7The casino world is disabled.'
+      - '&7The game hall world is disabled.'
     language: '&e&lLanguage'
     wallet: '&6Wallet: &f{wallet}'
     wallet-lore:
@@ -709,7 +709,7 @@ gui:
       - '&eClick to open them'
     fairness: '&dProvably fair'
     fairness-lore:
-      - '&7The casino publishes the hash of its secret'
+      - '&7The game hall publishes the hash of its secret'
       - '&7before you play: you can audit every roll'
       - '&7once the secret rotates.'
       - ''
@@ -1259,7 +1259,7 @@ help:
   index-topics: '&ePages: &f{topics}'
   index-games: '&eGames: &f{games}'
   general:
-    - '&6&lHow the casino works'
+    - '&6&lHow the game hall works'
     - '&7/mvgam menu opens every game. Pick one, choose your bet and play.'
     - '&7You bet REAL money from your bank account, so you can win or lose it.'
     - '&7Every game shows its own odds and what the house keeps.'
@@ -1271,7 +1271,7 @@ help:
     - '&7Winnings return to the wallet the bet came from. You cannot switch during a game.'
   items:
     - '&6&lBets with items'
-    - '&7The casino sets every price, never the player. An item with no price cannot be staked.'
+    - '&7The game hall sets every price, never the player. An item with no price cannot be staked.'
     - '&7Entry haircut: &f{haircut}&7 of the value is ignored when items come in.'
     - '&7House cut: &f{cut}&7 of every payout. You get about &f{retention}&7 of what the game says.'
     - '&7Those items vanish for good; they are not given to anyone.'
@@ -1279,7 +1279,7 @@ help:
     - '&7Items carrying unknown data are refused.'
   fair:
     - '&6&lProvably fair'
-    - '&7Before you play the casino publishes the hash of its secret.'
+    - '&7Before you play the game hall publishes the hash of its secret.'
     - '&7After it, /mvgam verify <seed> lets you check every roll yourself.'
     - '&7Nobody, staff included, can change a result.'
   limits:

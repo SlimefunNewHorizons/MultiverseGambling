@@ -20,17 +20,17 @@ general:
 
 economy:
   invalid-amount: '&cEsa no es una cantidad de apuesta valida.'
-  limit-stake: '&cEsa apuesta supera el maximo que acepta el casino.'
+  limit-stake: '&cEsa apuesta supera el maximo que acepta el Salón de Juegos.'
   limit-loss: '&cHas llegado al limite de perdidas de esta hora. Descansa y vuelve mas tarde.'
   limit-rate: '&cEstas apostando demasiado rapido. Espera unos segundos.'
-  journal-failed: '&cEl casino no pudo registrar tu apuesta, asi que no se cobro nada. Intentalo de nuevo.'
-  wallet-header: '&6Billetera del casino: &f{wallet}&7. Tus saldos:'
+  journal-failed: '&cEl salón de juegos no pudo registrar tu apuesta, asi que no se cobro nada. Intentalo de nuevo.'
+  wallet-header: '&6Billetera del Salón de Juegos: &f{wallet}&7. Tus saldos:'
   wallet-hint: '&7Cambia con &f/mvgam wallet <nombre>&7 (no mientras estas en una partida).'
   wallet-busy: '&cTermina o cierra tu partida abierta antes de cambiar de billetera.'
   wallet-unknown: '&cNo tienes cuenta bancaria en &f{wallet}&c. Usa &f/mvgam wallet&c para ver las tuyas.'
-  wallet-none: '&cEl casino no juega con billeteras bancarias en este servidor.'
+  wallet-none: '&cEl salón de juegos no juega con billeteras bancarias en este servidor.'
   not-enough-money: '&cNo puedes pagar una apuesta de {bet}.'
-  account-created: '&7Bienvenido al casino. Te hemos abierto una cuenta con {balance}.'
+  account-created: '&7Bienvenido al Salón de Juegos. Te hemos abierto una cuenta con {balance}.'
 
 games:
   closed-cashed: '&7Saliste de la ronda con tus ganancias: cobrado a &f{multiplier} &7(&a{prize}&7).'
@@ -42,7 +42,7 @@ games:
   tie: '&e&l= &eEmpate: recuperas tus &f{bet}&e.'
   lose: '&c&l✖ &cPierdes &f{bet}&c.'
   abandoned: '&c&l✖ &cDejaste la partida y pierdes &f{bet}&c.'
-  global-announcement: '&8[&6MultiverseGambling&8] &f{player} &7acaba de ganar &6{prize} &7en el casino (beneficio de &6{profit}&7).'
+  global-announcement: '&8[&6MultiverseGambling&8] &f{player} &7acaba de ganar &6{prize} &7en el Salón de Juegos (beneficio de &6{profit}&7).'
   win-title: '&6&l¡HAS GANADO!'
   lose-title: '&c&lSIN PREMIO'
 
@@ -305,14 +305,14 @@ language:
 #  Mundo del casino: /mvgam world [build|info]
 # ---------------------------------------------------------------------------
 world:
-  protected: '&cEl casino está protegido: solo los administradores pueden modificarlo.'
-  disabled: '&cEl mundo del casino esta desactivado en la configuracion.'
-  teleporting: '&aBienvenido al mundo del casino &f{world}&a.'
-  unavailable: '&cEl mundo del casino todavia no esta listo; revisa la consola del servidor.'
-  built: '&aMundo del casino &f{world} &aconstruido: la plaza, los bulevares y todos los pabellones estan listos.'
-  build-failed: '&cNo se pudo construir el mundo del casino &f{world}&c; revisa la consola del servidor.'
-  building: '&eConstruyendo el mundo del casino &f{world}&e en segundo plano; te aviso cuando termine.'
-  build-busy: '&eEl mundo del casino ya se esta construyendo (&f{progress}&e hecho).'
+  protected: '&cEl salón de juegos está protegido: solo los administradores pueden modificarlo.'
+  disabled: '&cEl mundo del Salón de Juegos esta desactivado en la configuracion.'
+  teleporting: '&aBienvenido al mundo del Salón de Juegos &f{world}&a.'
+  unavailable: '&cEl mundo del Salón de Juegos todavia no esta listo; revisa la consola del servidor.'
+  built: '&aMundo del Salón de Juegos &f{world} &aconstruido: la plaza, los bulevares y todos los pabellones estan listos.'
+  build-failed: '&cNo se pudo construir el mundo del Salón de Juegos &f{world}&c; revisa la consola del servidor.'
+  building: '&eConstruyendo el mundo del Salón de Juegos &f{world}&e en segundo plano; te aviso cuando termine.'
+  build-busy: '&eEl mundo del Salón de Juegos ya se esta construyendo (&f{progress}&e hecho).'
   # Carteles y nombres flotantes del mundo del casino, en el idioma por defecto.
   usage:
     title: '&e&l{game}'
@@ -320,7 +320,7 @@ world:
     wallet: '&7Juega con tu billetera: &f/mvgam wallet'
     help: '&8/mvgam help {id}'
   decor:
-    welcome: '&fBienvenido al casino!'
+    welcome: '&fBienvenido al Salón de Juegos!'
     menu: '&e/mvgam menu &7- todos los juegos'
     play-any: '&e/mvgam play <id> &7- directo a un juego'
     language: '&e/mvgam language &7- tu idioma'
@@ -329,7 +329,7 @@ world:
     click-board: '&7Pulsa el tablero para jugar'
   # Informe de /mvgam world info: que existe, que esta construido y que falta.
   info:
-    header: '&8&m        &r &6Mundo del casino &8&m        '
+    header: '&8&m        &r &6Mundo del Salón de Juegos &8&m        '
     line-world: '&7Mundo: &f{world}&7 - {source}'
     line-terrain: '&7Terreno: &f{terrain}'
     line-size: '&7Tamano: &f{size}x{size}&7 bloques, suelo en &fy={ground}'
@@ -346,7 +346,7 @@ world:
     hint-missing: 'el mundo no esta cargado; arregla el error de la consola y ejecuta /mvgam world build'
     hint-not-prepared: 'el mundo esta cargado pero el plugin no pudo prepararlo; arregla el error de la consola y ejecuta /mvgam world build'
     hint-unbuilt: 'las estructuras no estan construidas todavia; ejecuta /mvgam world build'
-    hint-building: 'el casino se esta construyendo ahora mismo; solo tarda unos segundos'
+    hint-building: 'el Salón de Juegos se esta construyendo ahora mismo; solo tarda unos segundos'
     hint-partial: 'faltan arenas; ejecuta /mvgam world build'
     hint-size: 'world.size es demasiado pequeno para todos los juegos; subelo y ejecuta /mvgam world build'
     hint-board-too-big: 'estos juegos se quedan en su menu porque su tablero no cabe en una arena: {games}'
@@ -378,8 +378,8 @@ items:
   mixed: '&cUn solo tipo de item a la vez'
   blocked: '&cEse item no se puede apostar'
   too-many: '&cDemasiados items para una apuesta'
-  unpriced: '&cEl casino no tiene precio para ese item, asi que no se puede apostar.'
-  too-valuable: '&cEse item o esa apuesta vale mas de lo que acepta el casino.'
+  unpriced: '&cEl salón de juegos no tiene precio para ese item, asi que no se puede apostar.'
+  too-valuable: '&cEse item o esa apuesta vale mas de lo que acepta el Salón de Juegos.'
   empty: '&cNo hay nada que apostar'
   outcomes: '&b&lLo que recibes'
   outcomes-empty: '&7Mete items en el cofre para verlo.'
@@ -602,7 +602,7 @@ command:
   balance-updated: '&aSaldo de &f{player} &aactualizado a &6{balance}&a.'
   reloaded: '&aConfiguracion y mensajes recargados. Partidas activas: &f{games}&a.'
   session-cancelled: '&aPartida de &f{player} &acerrada y dinero devuelto.'
-  no-stats: '&c&f{player} &ctodavia no ha jugado en el casino.'
+  no-stats: '&c&f{player} &ctodavia no ha jugado en el Salón de Juegos.'
   not-enough-balance: '&c&f{player} &cno tiene &6{amount}&c.'
   balance-refused: '&cLa economia rechazo mover &6{amount} &cpara &f{player}&c.'
   nothing-to-cancel: '&7&f{game} &7es un juego en solitario: cancela al jugador con &f/mvgam cancel <jugador>&7.'
@@ -665,14 +665,14 @@ gui:
     divider: '&8──────────────'
     against-house: '&6⚔ &7Tambien se juega contra la casa'
     visit: '&b◈ Clic derecho: ir a su pabellon'
-    world: '&b&lMundo casino'
+    world: '&b&lMundo salón de juegos'
     world-lore:
       - '&7Viaja a la plaza del casino:'
       - '&7cada juego tiene su pabellon.'
       - ''
       - '&ePulsa para viajar'
     world-off:
-      - '&7El mundo casino esta desactivado.'
+      - '&7El mundo salón de juegos esta desactivado.'
     language: '&e&lIdioma'
     wallet: '&6Billetera: &f{wallet}'
     wallet-lore:
@@ -680,7 +680,7 @@ gui:
       - '&7Saldo ahi: &f{balance}'
       - ''
       - '&ePulsa para cambiar de billetera'
-    help: '&bManual del casino'
+    help: '&bManual del Salón de Juegos'
     help-lore:
       - '&7Cada regla explicada: juegos, billeteras,'
       - '&7apuestas con items, limites y justicia.'
@@ -705,7 +705,7 @@ gui:
       - '&ePulsa para verlas'
     fairness: '&dAzar provably-fair'
     fairness-lore:
-      - '&7El casino publica el hash de su secreto'
+      - '&7El salón de juegos publica el hash de su secreto'
       - '&7antes de jugar: podras comprobar cada'
       - '&7tirada cuando rote.'
       - ''
@@ -1253,7 +1253,7 @@ panel:
 # ============================================================================
 # El manual dentro del juego (/mvgam help): cada regla explicada, con los valores reales de config.yml.
 help:
-  book-title: '&6Manual del casino'
+  book-title: '&6Manual del Salón de Juegos'
   unknown: '&cNo existe la pagina de ayuda &f{topic}&c.'
   index:
     - '&6&lMultiverseGambling &7- manual'
@@ -1262,7 +1262,7 @@ help:
   index-topics: '&ePaginas: &f{topics}'
   index-games: '&eJuegos: &f{games}'
   general:
-    - '&6&lComo funciona el casino'
+    - '&6&lComo funciona el Salón de Juegos'
     - '&7/mvgam menu abre todos los juegos. Elige uno, tu apuesta y juega.'
     - '&7Apuestas dinero REAL de tu cuenta bancaria: puedes ganarlo o perderlo.'
     - '&7Cada juego muestra sus probabilidades y lo que se queda la casa.'
@@ -1274,7 +1274,7 @@ help:
     - '&7Las ganancias vuelven a la billetera de la que salio la apuesta. No puedes cambiar en plena partida.'
   items:
     - '&6&lApuestas con items'
-    - '&7El casino pone todos los precios, nunca el jugador. Un item sin precio no se puede apostar.'
+    - '&7El salón de juegos pone todos los precios, nunca el jugador. Un item sin precio no se puede apostar.'
     - '&7Mordisco de entrada: se ignora el &f{haircut}&7 del valor al entrar los items.'
     - '&7Comision de la casa: &f{cut}&7 de cada pago. Recibes cerca del &f{retention}&7 de lo que dice el juego.'
     - '&7Esos items desaparecen para siempre; no se reparten.'
@@ -1282,7 +1282,7 @@ help:
     - '&7Los items con datos desconocidos se rechazan.'
   fair:
     - '&6&lJusticia verificable'
-    - '&7Antes de jugar el casino publica el hash de su secreto.'
+    - '&7Antes de jugar el Salón de Juegos publica el hash de su secreto.'
     - '&7Despues, /mvgam verify <semilla> te deja comprobar cada tirada.'
     - '&7Nadie, ni el staff, puede cambiar un resultado.'
   limits:
