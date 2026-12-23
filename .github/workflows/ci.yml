@@ -1,0 +1,29 @@
+# Build, tests and security (calls the organization's reusable workflows). Do not edit the logic here:
+# change it once in https://github.com/SlimefunNewHorizons/.github and every repository gets it.
+name: CI
+
+on:
+  push:
+    branches: [main, port-26x, 26.x]
+    paths: ['src/**', 'pom.xml', 'build.gradle*', 'gradle/**', '.github/workflows/ci.yml']
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'   # weekly CodeQL and gitleaks
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    uses: SlimefunNewHorizons/.github/.github/workflows/verificar.yml@main
+  seguridad:
+    permissions:
+      contents: read
+      security-events: write
+      pull-requests: write
+    uses: SlimefunNewHorizons/.github/.github/workflows/seguridad.yml@main
